@@ -8,7 +8,7 @@ The core loop is playable: tapping, weak points, combos, fractures, drones, thre
 
 **Next up:** special drops and relic crafting (GDD section 8). Its details are proposals, so agree them with the owner before building.
 
-The design document is kept outside this repo, at `/Users/achhoeun/src/agent/docs/specs/2026-12-22-scavenger-gdd.md`. It covers what the game should be; this file covers the code.
+The design document is [docs/GDD.md](docs/GDD.md). It covers what the game should be; this file covers the code. The owner keeps a copy at `/Users/achhoeun/src/agent/docs/specs/2026-12-22-scavenger-gdd.md`, so update both together.
 
 ## Run it
 

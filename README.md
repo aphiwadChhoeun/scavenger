@@ -17,4 +17,4 @@ A browser clicker about cracking giant gems. No dependencies and no build step.
 
 Open the page with `?debug` to get `window.scavenger` in the console.
 
-Picking this up? Start with [HANDOFF.md](HANDOFF.md).
+Picking this up? Start with [HANDOFF.md](HANDOFF.md). The game design is in [docs/GDD.md](docs/GDD.md).
