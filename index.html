@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121a1a">
+  <title>Scavenger</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1l6 5-6 9-6-9z' fill='%239fd8cf'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="mine" aria-label="Mine">
+    <canvas id="scene" tabindex="0" role="button" aria-label="Gem. Tap it, or press Space, to mine. Aim for the glowing weak point."></canvas>
+    <header class="hud">
+      <div class="topbar">
+        <dl id="wallet" class="wallet"></dl>
+        <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+      </div>
+      <div class="stage">
+        <button id="prev" class="step" type="button" aria-label="Previous stage">‹</button>
+        <div class="stage-name"><span id="stage-number"></span><strong id="gem-name"></strong></div>
+        <button id="next" class="step" type="button" aria-label="Next stage">›</button>
+      </div>
+      <div class="health" id="health" role="progressbar" aria-label="Gem health" aria-valuemin="0" aria-valuemax="100">
+        <div id="health-fill"></div><span id="health-text"></span>
+      </div>
+    </header>
+    <div id="combo" class="combo" hidden><strong id="combo-count"></strong><span id="combo-bonus"></span><i id="combo-timer"></i></div>
+    <p id="hint" class="hint">Tap the gem. Hit the glowing cracks for big damage.</p>
+    <div id="toast" class="toast" role="status"></div>
+  </main>
+
+  <aside class="panel">
+    <div class="tabs" role="tablist" aria-label="Menus">
+      <button role="tab" id="tab-workshop" aria-controls="workshop" aria-selected="true" type="button">Workshop</button>
+      <button role="tab" id="tab-exchange" aria-controls="exchange" aria-selected="false" tabindex="-1" type="button">Exchange</button>
+      <button role="tab" id="tab-stages" aria-controls="stages" aria-selected="false" tabindex="-1" type="button">Stages</button>
+    </div>
+    <section role="tabpanel" id="workshop" aria-labelledby="tab-workshop"></section>
+    <section role="tabpanel" id="exchange" aria-labelledby="tab-exchange" hidden></section>
+    <section role="tabpanel" id="stages" aria-labelledby="tab-stages" hidden>
+      <div id="stage-list" class="stage-list"></div>
+      <button id="reset" class="quiet danger" type="button">Erase progress</button>
+    </section>
+  </aside>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

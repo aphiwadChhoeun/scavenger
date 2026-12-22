@@ -1,0 +1,64 @@
+// All balance numbers live here. Run `npm run simulate` after changing them.
+
+export const STAGE = {
+  baseHp: 300,
+  hpGrowth: 4,
+  yieldGrowth: 1.2, // shards per point of damage, compounding per stage
+};
+
+export const FRACTURES = [0.75, 0.5, 0.25]; // health fractions that trigger a burst
+export const FRACTURE_BONUS = 0.05; // share of max health paid as bonus shards
+export const BREAK_BONUS = 0.25;
+export const RESPAWN_SECONDS = 1.1;
+
+export const COMBO = { perStack: 0.02, baseMax: 25, baseWindow: 2.5 };
+export const BASE_CRIT = 4;
+
+export const OFFLINE = { efficiency: 0.5, baseHours: 2, minSeconds: 60 };
+
+export const CURRENCIES = {
+  shard: { name: 'Shards', color: '#9fd8cf' },
+  crystal: { name: 'Crystals', color: '#f0a94b' },
+  prism: { name: 'Prisms', color: '#f27fa5' },
+};
+
+export const RECIPES = [
+  { id: 'crystal', from: 'shard', to: 'crystal', cost: 100 },
+  { id: 'prism', from: 'crystal', to: 'prism', cost: 50 },
+];
+
+// Each currency buys a different kind of power, so converting is a choice.
+// Income scales with damage, so costs must outgrow power: for each damage
+// upgrade take ln(power gain) / ln(cost gain); the sum must stay below 1 or
+// the economy runs away to infinity.
+export const UPGRADES = [
+  { id: 'chisel', name: 'Chisel', currency: 'shard', base: 15, growth: 1.3, max: Infinity,
+    text: '+1 tap damage. Doubles every 10 levels.' },
+  { id: 'rhythm', name: 'Rhythm', currency: 'shard', base: 150, growth: 1.6, max: 25,
+    text: '+5 maximum combo, and combos last a little longer.' },
+  { id: 'drone', name: 'Drone', currency: 'crystal', base: 3, growth: 1.33, max: Infinity,
+    text: 'Adds a drone that mines for you. Doubles every 10 levels.' },
+  { id: 'lens', name: 'Fault lens', currency: 'crystal', base: 6, growth: 1.55, max: 30,
+    text: '+1x damage when you hit a weak point.' },
+  { id: 'overclock', name: 'Overclock', currency: 'crystal', base: 20, growth: 1.8, max: 15,
+    text: 'Drones fire 15% faster.' },
+  { id: 'resonance', name: 'Resonance', currency: 'prism', base: 3, growth: 6, max: Infinity,
+    text: 'All damage x1.5.' },
+  { id: 'veins', name: 'Rich veins', currency: 'prism', base: 3, growth: 5, max: Infinity,
+    text: '+25% shards from everything.' },
+  { id: 'nightshift', name: 'Night shift', currency: 'prism', base: 2, growth: 2, max: 10,
+    text: 'Drones keep working 2 more hours while you are away.' },
+];
+
+export const GEMS = [
+  { name: 'Verdigris Geode', hue: 168 },
+  { name: 'Amber Heart', hue: 36 },
+  { name: 'Drowned Sapphire', hue: 208 },
+  { name: 'Rust Garnet', hue: 8 },
+  { name: 'Moss Peridot', hue: 88 },
+  { name: 'Rose Relic', hue: 338 },
+  { name: 'Glacier Core', hue: 190 },
+  { name: 'Brass Idol', hue: 48 },
+  { name: 'Violet Engine', hue: 268 },
+  { name: 'Ember Crown', hue: 20 },
+];

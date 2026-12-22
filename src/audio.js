@@ -1,0 +1,77 @@
+// Small synthesized sounds, so there are no audio files to load.
+export function createAudio() {
+  let ctx = null;
+  let out = null;
+  let muted = false;
+  let lastDrone = 0;
+
+  // Browsers only allow sound after the player interacts with the page.
+  function unlock() {
+    if (!ctx && window.AudioContext) {
+      ctx = new AudioContext();
+      out = ctx.createGain();
+      out.gain.value = 0.35;
+      out.connect(ctx.destination);
+    }
+    if (ctx?.state === 'suspended') ctx.resume();
+  }
+
+  function tone(freq, length, volume, { type = 'triangle', slideTo = freq, delay = 0 } = {}) {
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(slideTo, t + length);
+    gain.gain.setValueAtTime(volume, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+    osc.connect(gain).connect(out);
+    osc.start(t);
+    osc.stop(t + length);
+  }
+
+  function noise(length, volume, cutoff) {
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2;
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    filter.type = 'bandpass';
+    filter.frequency.value = cutoff;
+    gain.gain.value = volume;
+    source.connect(filter).connect(gain).connect(out);
+    source.start();
+  }
+
+  const SCALE = [0, 2, 4, 7, 9];
+  function play(event) {
+    if (!ctx || muted) return;
+    if (event.type === 'tap' && event.weak) {
+      // Each combo step climbs a pentatonic scale.
+      const step = Math.min(event.combo - 1, 14);
+      const note = SCALE[step % 5] + 12 * Math.floor(step / 5);
+      tone(440 * 2 ** (note / 12), 0.35, 0.5);
+      tone(880 * 2 ** (note / 12), 0.2, 0.2, { type: 'sine' });
+      noise(0.08, 0.5, 3500);
+    } else if (event.type === 'tap') {
+      tone(190 + Math.random() * 40, 0.09, 0.4, { slideTo: 110 });
+      noise(0.05, 0.35, 2200);
+    } else if (event.type === 'drone' && ctx.currentTime - lastDrone > 0.3) {
+      lastDrone = ctx.currentTime;
+      tone(620, 0.06, 0.05, { type: 'square', slideTo: 300 });
+    } else if (event.type === 'fracture') {
+      noise(0.4, 0.9, 900);
+      tone(120, 0.4, 0.6, { slideTo: 50 });
+    } else if (event.type === 'break') {
+      noise(0.9, 1.2, 1400);
+      tone(90, 0.8, 0.8, { slideTo: 30 });
+      [0, 4, 7, 12].forEach((n, i) => tone(523 * 2 ** (n / 12), 0.5, 0.3, { delay: 0.12 + i * 0.07 }));
+    } else if (event.type === 'buy') {
+      tone(520, 0.1, 0.25, { slideTo: 780 });
+    }
+  }
+
+  return { unlock, play, setMuted(value) { muted = value; } };
+}
