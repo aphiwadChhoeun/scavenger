@@ -61,6 +61,37 @@ const GEM_FRAGMENT = /* glsl */ `
     return 0.08 + 0.92 * pow(1.0 - clamp(c, 0.0, 1.0), 5.0);
   }
 
+  #ifdef OBJECT
+  uniform sampler2D objectMask; // red: where it is, green: how bright
+  uniform mat3 objectTurn;
+  uniform vec3 objectAt;
+  uniform float objectSize;
+  uniform float fade;
+
+  // The object is a stack of thin slices, which gives it some thickness.
+  bool meetObject(vec3 p, vec3 d, out vec3 light) {
+    vec3 facing = objectTurn[2];
+    float speed = dot(d, facing);
+    float nearest = 1e3;
+    if (abs(speed) < 1e-3) return false;
+    for (int i = -3; i <= 3; i++) {
+      vec3 middle = objectAt + facing * float(i) * 0.014;
+      float t = dot(middle - p, facing) / speed;
+      if (t < 0.0 || t > nearest) continue;
+      vec3 q = (p + d * t - middle) / objectSize;
+      vec2 at = vec2(dot(q, objectTurn[0]), dot(q, objectTurn[1])) * 0.5 + 0.5;
+      if (at != clamp(at, 0.0, 1.0)) continue;
+      vec2 paint = textureLod(objectMask, at, 0.0).rg;
+      if (paint.r < 0.5) continue;
+      nearest = t;
+      bool front = i == (speed > 0.0 ? -3 : 3);
+      vec3 metal = mix(vec3(0.05, 0.02, 0.006), vec3(1.0, 0.66, 0.27), paint.g * (front ? 1.0 : 0.35));
+      light = metal * (0.3 + 0.7 * room(reflect(d, facing * -sign(speed))));
+    }
+    return nearest < 1e3;
+  }
+  #endif
+
   void main() {
     vec3 n = normalize(vNormal);
     vec3 view = normalize(vPos - vEye);
@@ -81,6 +112,15 @@ const GEM_FRAGMENT = /* glsl */ `
     vec3 p = vPos;
     vec3 d = refract(view, n, 1.0 / 1.6);
     vec3 through = vec3(1.0 - surface);
+    #ifdef OBJECT
+    // Seen through every solid of the gem, and bent less than real light would
+    // be, or the facets would chop it into pieces nobody could name.
+    vec3 metal;
+    if (meetObject(p, normalize(mix(view, d, OBJECT_BEND)), metal)) {
+      color = color * 0.35 + through * metal * mix(vec3(1.0), tint, 0.2); // less glare over it
+      through = vec3(0.0);
+    }
+    #endif
     for (int bounce = 0; bounce < BOUNCES; bounce++) {
       float len = 1e3;
       vec3 wall = n;
@@ -95,7 +135,11 @@ const GEM_FRAGMENT = /* glsl */ `
       for (int i = 0; i < ${MAX_WEAK}; i++) {
         if (weak[i].w > 0.0) color += through * vec3(1.0, 0.55, 0.16) * weak[i].w * halo(p, d, len, weak[i].xyz, 38.0);
       }
+      #ifdef OBJECT
+      through *= pow(tint, vec3(len * 0.55 + 0.12)); // clearer, to show what is inside
+      #else
       through *= pow(tint, vec3(len * 1.3 + 0.45));
+      #endif
       p += d * len;
       vec3 leaving = refract(d, -wall, 1.6);
       if (dot(leaving, leaving) > 0.0) {
@@ -114,16 +158,22 @@ const GEM_FRAGMENT = /* glsl */ `
     color += bevel * (tint * 0.3 + 0.02) * (0.6 + 0.8 * max(n.y, 0.0));
     color = color * (2.2 * color + 0.12) / (color * (2.1 * color + 0.75) + 0.16);
     gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+    #ifdef OBJECT
+    gl_FragColor.a = fade;
+    #endif
     #include <colorspace_fragment>
   }
 `;
 
-export function crystalMaterial(shared) {
+/** `object` holds the uniforms of something sealed inside; see stone.js. */
+export function crystalMaterial(shared, object = null) {
   return new THREE.ShaderMaterial({
+    defines: object ? { OBJECT: '', OBJECT_BEND: '0.12' } : {},
     vertexShader: GEM_VERTEX,
     fragmentShader: GEM_FRAGMENT,
     uniforms: {
       ...shared,
+      ...object,
       planes: { value: Array.from({ length: MAX_FACES }, () => new THREE.Vector4()) },
       planeCount: { value: 0 },
     },
@@ -131,10 +181,10 @@ export function crystalMaterial(shared) {
 }
 
 /** A mesh for one solid. `shared` uniforms are common to the whole gem. */
-export function crystalMesh(solid, shared) {
+export function crystalMesh(solid, shared, object = null) {
   const positions = [];
   const normals = [];
-  const material = crystalMaterial(shared);
+  const material = crystalMaterial(shared, object);
   solid.forEach((f, i) => {
     material.uniforms.planes.value[i].set(...f.n, f.d);
     for (let j = 1; j < f.corners.length - 1; j++) {
