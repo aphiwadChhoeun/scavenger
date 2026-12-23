@@ -37,6 +37,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - The gem is a set of convex solids built in `gems.js`. `crystal.js` traces light through each one, using its faces as shader inputs. A solid can have at most `MAX_FACES` faces; the tests check this.
 - Drones are drawn as instanced parts in `drones.js`; `scene.js` draws their lasers. At most 12 are shown. After that, each level gives one drone the next of six looks, until level 72. `LOOKS` holds the paint colours, and each part in `createDrones()` says which looks have it. Looks come from the drone level, so nothing extra is saved.
 - Equipped relics circle the gem as artifacts, modelled in `relics.js`. How brightly each burns comes from `power()` in `scene.js`: Storm Chisel brightens as it charges, and Echo Engine dims without a combo. Each relic's `hue` in `config.js` colours its artifact and its card.
+- Essence shows in three places: beside the stage number (the current gem), in the Relics tab (all ten) and in the Stages list.
 - Cracks are paths from `growCracks()` in `gems.js`, revealed as health falls. `scene.js` starts each new burst where the player hit; those spots are not saved, so a reload redraws the cracks in their usual places.
 - Two canvases are stacked: `#scene` is three.js and takes the taps, `#effects` is 2D and sits on top.
 - three.js 0.188.0 is copied into `vendor/three`. To update it, replace `three.module.js`, `three.core.js` and `LICENSE` from the npm package.

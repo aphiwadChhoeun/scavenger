@@ -41,7 +41,11 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 
 .stage { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 14px; }
 .stage-name { text-align: center; min-width: 210px; }
-.stage-name span { display: block; font-size: 13px; color: var(--soft); }
+.stage-line { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); }
+.gem-essence { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 99px; background: hsl(var(--hue) 45% 16% / .85); color: hsl(var(--hue) 75% 80%); font-weight: 600; font-variant-numeric: tabular-nums; }
+.gem-essence::before, .tally li::before { content: ""; width: 9px; height: 12px; flex: none; background: hsl(var(--hue) 65% 60%); clip-path: polygon(50% 0, 100% 35%, 50% 100%, 0 35%); }
+.gem-essence.met { box-shadow: 0 0 0 1px hsl(var(--hue) 75% 65%), 0 0 10px hsl(var(--hue) 85% 55% / .5); }
+.gem-essence.met::after { content: "✓"; }
 .stage-name strong { font: 700 25px/1.15 var(--display); }
 .step { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 24px; line-height: 1; }
 .step:hover:not(:disabled) { border-color: var(--accent); }
@@ -102,6 +106,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .socket .relic-icon { width: 56px; height: 56px; animation: seat .5s cubic-bezier(.2, 1.6, .4, 1); }
 .socket .relic-icon svg { width: 30px; height: 30px; filter: drop-shadow(0 0 5px hsl(var(--relic) 95% 65%)); }
 @keyframes seat { from { transform: scale(.2) rotate(-90deg); opacity: 0; } }
+.tally { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tally li { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 0 6px; padding: 7px 2px; border-radius: 8px; background: var(--row); }
+.tally b { font: 700 18px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.tally small { grid-column: 1 / -1; text-align: center; font-size: 11px; color: var(--soft); }
+.tally .none b { color: var(--soft); }
+.tally .none::before { opacity: .4; }
 .relic { position: relative; grid-template-columns: auto 1fr auto; overflow: hidden; border: 1px solid transparent; }
 .relic .tag { display: none; color: hsl(var(--relic) 85% 76%); font-weight: 600; }
 .relic.equipped .tag { display: inline; }

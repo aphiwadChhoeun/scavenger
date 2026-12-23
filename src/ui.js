@@ -30,6 +30,7 @@ function relicIcon(relic) {
 }
 
 export function createUi(actions) {
+  const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const walletCells = {};
   for (const [id, { name }] of Object.entries(CURRENCIES)) {
     walletCells[id] = el('dd');
@@ -81,6 +82,39 @@ export function createUi(actions) {
     $('relic-list').append(row);
     return { relic, row, costs, prisms, price, button };
   });
+
+  const tally = GEMS.map((gem, i) => {
+    const count = el('b');
+    const cell = el('li', { title: gem.name }, count, el('small', { textContent: `Stage ${i + 1}` }));
+    cell.style.setProperty('--hue', gem.hue);
+    $('essence-tally').append(cell);
+    return { cell, count };
+  });
+
+  /** The current gem's essence, beside the stage number. It hops when one is found. */
+  let shownEssence = {};
+  function updateEssence(state) {
+    const gem = gemIndex(state.stage);
+    const held = state.essence[gem];
+    if (shownEssence.gem === gem && held > shownEssence.held && !calmQuery.matches) {
+      $('gem-essence').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.6)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out' });
+    }
+    shownEssence = { gem, held };
+    const relic = RELICS.find((r) => r.gems.includes(gem));
+    const needed = !state.relics[relic.id]; // once the relic is made there is no target
+    setText($('gem-essence'), needed ? `${held} / ${relic.essence}` : String(held));
+    $('gem-essence').classList.toggle('met', needed && held >= relic.essence);
+    $('gem-essence').style.setProperty('--hue', GEMS[gem].hue);
+    const label = `${GEMS[gem].name} essence: ${held}${needed ? ` of ${relic.essence} for ${relic.name}` : ''}`;
+    if ($('gem-essence').title !== label) {
+      $('gem-essence').title = label;
+      $('gem-essence').setAttribute('aria-label', label);
+    }
+    tally.forEach(({ cell, count }, i) => {
+      setText(count, formatNumber(state.essence[i]));
+      cell.classList.toggle('none', state.essence[i] === 0);
+    });
+  }
 
   const sockets = Array.from({ length: RELIC_SLOTS }, () => el('span', { className: 'socket' }));
   $('relic-sockets').append(...sockets);
@@ -207,6 +241,7 @@ export function createUi(actions) {
         button.disabled = most < (count === 'max' ? 1 : count);
       }
     }
+    updateEssence(state);
     updateRelics(state);
     updateStageList(state);
   }

@@ -19,7 +19,7 @@
       </div>
       <div class="stage">
         <button id="prev" class="step" type="button" aria-label="Previous stage">‹</button>
-        <div class="stage-name"><span id="stage-number"></span><strong id="gem-name"></strong></div>
+        <div class="stage-name"><div class="stage-line"><span id="stage-number"></span><span id="gem-essence" class="gem-essence" role="img"></span></div><strong id="gem-name"></strong></div>
         <button id="next" class="step" type="button" aria-label="Next stage">›</button>
       </div>
       <div class="health" id="health" role="progressbar" aria-label="Gem health" aria-valuemin="0" aria-valuemax="100">
@@ -44,6 +44,9 @@
       <h2 class="group" id="relic-slots"></h2>
       <div id="relic-sockets" class="sockets" aria-hidden="true"></div>
       <p class="note">Each gem you break can drop its own essence. Swapping relics is free.</p>
+      <h2 class="group">Essence collected</h2>
+      <ul id="essence-tally" class="tally"></ul>
+      <h2 class="group">Relics</h2>
       <div id="relic-list"></div>
     </section>
     <section role="tabpanel" id="stages" aria-labelledby="tab-stages" hidden>
