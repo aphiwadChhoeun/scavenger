@@ -1,7 +1,7 @@
 // The HTML around the canvas. Rows are built once and then only updated, so
 // buttons never vanish under the player's finger.
-import { CURRENCIES, RECIPES, UPGRADES } from './config.js';
-import { derive, gemInfo, maxConvert, stageHp, stageYield, upgradeCost } from './game.js';
+import { CURRENCIES, GEMS, RECIPES, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
+import { canCraft, derive, gemIndex, gemInfo, maxConvert, stageHp, stageYield, upgradeCost } from './game.js';
 import { formatNumber } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -49,6 +49,49 @@ export function createUi(actions) {
     return { recipe, buttons };
   });
 
+  const relicRows = RELICS.map((relic) => {
+    const costs = relic.gems.map((gem) => {
+      const amount = el('b');
+      const node = el('li', { className: 'essence' }, `${GEMS[gem].name} `, el('small', { textContent: `stage ${gem + 1}` }), amount);
+      node.style.setProperty('--hue', GEMS[gem].hue);
+      return { gem, node, amount };
+    });
+    const prisms = el('b');
+    const price = el('ul', { className: 'price' }, ...costs.map((c) => c.node),
+      tint(el('li', { className: 'prisms' }, 'Prisms', prisms), 'prism'));
+    const button = el('button', { className: 'buy', type: 'button',
+      onclick: () => (button.dataset.owned ? actions.toggleRelic(relic.id) : actions.craft(relic.id)) });
+    const row = tint(el('div', { className: 'row relic' },
+      el('div', {}, el('h3', { textContent: relic.name }), el('p', { textContent: relic.text })), button, price), 'prism');
+    $('relic-list').append(row);
+    return { relic, row, costs, prisms, price, button };
+  });
+
+  function updateRelics(state) {
+    const used = state.equipped.length;
+    setText($('relic-slots'), `${used} of ${RELIC_SLOTS} slots in use`);
+    for (const { relic, row, costs, prisms, price, button } of relicRows) {
+      const owned = state.relics[relic.id];
+      const equipped = state.equipped.includes(relic.id);
+      row.classList.toggle('equipped', equipped);
+      price.hidden = owned;
+      button.dataset.owned = owned ? '1' : '';
+      const full = owned && !equipped && used >= RELIC_SLOTS;
+      const text = !owned ? 'Craft' : equipped ? 'Take off' : full ? 'Slots full' : 'Equip';
+      setText(button, text);
+      button.disabled = owned ? full : !canCraft(state, relic);
+      button.setAttribute('aria-label', `${text}: ${relic.name}`);
+      if (owned) continue;
+      for (const { gem, node, amount } of costs) {
+        setText(amount, `${state.essence[gem]} / ${relic.essence}`);
+        node.classList.toggle('met', state.essence[gem] >= relic.essence);
+      }
+      setText(prisms, `${formatNumber(state.wallet.prism)} / ${relic.prisms}`);
+      prisms.parentNode.classList.toggle('met', state.wallet.prism >= relic.prisms);
+    }
+    $('tab-relics').classList.toggle('ready', RELICS.some((relic) => canCraft(state, relic)));
+  }
+
   const tabs = [...document.querySelectorAll('[role=tab]')];
   function selectTab(tab) {
     for (const t of tabs) {
@@ -75,16 +118,20 @@ export function createUi(actions) {
   $('reset').onclick = actions.reset;
 
   let listed = 0;
+  const stageEssence = [];
   function updateStageList(state) {
     for (; listed < state.unlocked; listed++) {
       const stage = listed + 1;
       const gem = gemInfo(stage);
+      const essence = el('em');
       const button = el('button', { type: 'button', onclick: () => actions.goToStage(stage) },
-        `${stage}. ${gem.name}`,
+        el('span', {}, `${stage}. ${gem.name}`, essence),
         el('small', { textContent: `${formatNumber(stageHp(stage))} health, x${stageYield(stage).toFixed(1)} shards` }));
       button.style.setProperty('--hue', gem.hue);
       $('stage-list').prepend(button);
+      stageEssence.push({ gem: gemIndex(stage), node: essence });
     }
+    for (const { gem, node } of stageEssence) setText(node, `${state.essence[gem]} essence`);
     [...$('stage-list').children].forEach((button, i) => {
       button.setAttribute('aria-current', String(state.unlocked - i === state.stage));
     });
@@ -136,6 +183,7 @@ export function createUi(actions) {
         button.disabled = most < (count === 'max' ? 1 : count);
       }
     }
+    updateRelics(state);
     updateStageList(state);
   }
 
@@ -149,6 +197,7 @@ export function createUi(actions) {
 
   function clearStages() {
     $('stage-list').replaceChildren();
+    stageEssence.length = 0;
     listed = 0;
   }
 

@@ -2,7 +2,7 @@
 // return events describing what happened, which the scene and UI react to.
 import {
   STAGE, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO, BASE_CRIT,
-  OFFLINE, CURRENCIES, RECIPES, UPGRADES, GEMS,
+  OFFLINE, CURRENCIES, RECIPES, UPGRADES, GEMS, DROPS, RELICS, RELIC_RULES, RELIC_SLOTS,
 } from './config.js';
 
 const SAVE_VERSION = 1;
@@ -10,8 +10,11 @@ const SAVE_VERSION = 1;
 export const stageHp = (stage) => Math.round(STAGE.baseHp * STAGE.hpGrowth ** (stage - 1));
 export const stageYield = (stage) => STAGE.yieldGrowth ** (stage - 1);
 
+/** Which of the ten gems a stage has, and so which essence it drops. */
+export const gemIndex = (stage) => (stage - 1) % GEMS.length;
+
 export function gemInfo(stage) {
-  const gem = GEMS[(stage - 1) % GEMS.length];
+  const gem = GEMS[gemIndex(stage)];
   const lap = Math.floor((stage - 1) / GEMS.length);
   return { ...gem, name: lap ? `${gem.name} +${lap}` : gem.name };
 }
@@ -29,24 +32,38 @@ export function newState(now = 0) {
     droneTimer: 0,
     wallet: Object.fromEntries(Object.keys(CURRENCIES).map((id) => [id, 0])),
     upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, 0])),
+    essence: GEMS.map(() => 0),
+    dry: GEMS.map(() => 0), // breaks of each gem since it last dropped essence
+    relics: Object.fromEntries(RELICS.map((r) => [r.id, false])), // owned
+    equipped: [],
+    taps: 0, // since the last Storm Chisel strike
     broken: 0,
     muted: false,
     lastSeen: now,
   };
 }
 
-/** Everything computed from upgrade levels. */
+const has = (state, relic) => state.equipped.includes(relic);
+
+/** Everything computed from upgrade levels and equipped relics. */
 export function derive(state) {
   const u = state.upgrades;
   const all = 1.5 ** u.resonance;
-  const droneDamage = 3 * 2 ** Math.floor(u.drone / 10) * u.drone * all;
+  const comboBonus = 1 + COMBO.perStack * state.combo;
+  const droneDamage = 3 * 2 ** Math.floor(u.drone / 10) * u.drone * all
+    * (has(state, 'hive') ? comboBonus : 1)
+    * (has(state, 'echo') ? RELIC_RULES.echoDrones : 1);
   const droneRate = 1.15 ** u.overclock;
   return {
-    tapDamage: (1 + u.chisel) * 2 ** Math.floor(u.chisel / 10) * all,
-    crit: BASE_CRIT + u.lens,
+    tapDamage: (1 + u.chisel) * 2 ** Math.floor(u.chisel / 10) * all
+      * (has(state, 'hive') ? RELIC_RULES.hiveTap : 1),
+    crit: (BASE_CRIT + u.lens)
+      * (has(state, 'twin') ? RELIC_RULES.twinCrit : 1)
+      * (has(state, 'glass') ? RELIC_RULES.glassCrit : 1),
+    weakPoints: has(state, 'twin') ? 2 : 1,
     comboMax: COMBO.baseMax + 5 * u.rhythm,
     comboWindow: COMBO.baseWindow + 0.05 * u.rhythm,
-    comboBonus: 1 + COMBO.perStack * state.combo,
+    comboBonus,
     droneDamage, // one volley from every drone
     droneRate, // volleys per second
     dps: droneDamage * droneRate,
@@ -55,7 +72,7 @@ export function derive(state) {
   };
 }
 
-function dealDamage(state, damage, stats) {
+function dealDamage(state, damage, stats, random) {
   const maxHp = stageHp(state.stage);
   const dealt = Math.min(damage, state.hp);
   state.hp -= dealt;
@@ -76,26 +93,55 @@ function dealDamage(state, damage, stats) {
     const unlockedNext = state.stage === state.unlocked;
     if (unlockedNext) state.unlocked += 1;
     events.push({ type: 'break', shards: bonus, unlockedNext });
+    events.push(...dropEssence(state, unlockedNext, random));
   }
   state.wallet.shard += shards;
   return { shards, events };
 }
 
-export function tap(state, { weak = false } = {}) {
+function dropEssence(state, certain, random) {
+  const gem = gemIndex(state.stage);
+  state.dry[gem] += 1;
+  if (!certain && state.dry[gem] < DROPS.guarantee && random() >= DROPS.chance) return [];
+  state.dry[gem] = 0;
+  state.essence[gem] += 1;
+  return [{ type: 'essence', gem, total: state.essence[gem] }];
+}
+
+function addCombo(state, count) {
+  const { comboMax, comboWindow } = derive(state);
+  state.combo = Math.min(state.combo + count, comboMax);
+  state.comboTimer = comboWindow;
+}
+
+export function tap(state, { weak = false, random = Math.random } = {}) {
   if (state.respawn > 0) return [];
-  if (weak) {
-    const { comboMax, comboWindow } = derive(state);
-    state.combo = Math.min(state.combo + 1, comboMax);
-    state.comboTimer = comboWindow;
+  if (!weak && has(state, 'glass')) state.combo = 0;
+  const events = strike(state, weak ? 'weak' : 'normal', random);
+  if (has(state, 'storm')) {
+    state.taps += 1;
+    // If the tap broke the gem, the lightning waits for the next one.
+    if (state.taps >= RELIC_RULES.stormTaps && state.respawn <= 0) {
+      state.taps = 0;
+      events.push(...strike(state, 'lightning', random));
+    }
   }
+  return events;
+}
+
+/** One hit by the player. Lightning counts as hitting the weak point. */
+function strike(state, kind, random) {
+  const weak = kind !== 'normal';
+  if (weak) addCombo(state, 1);
   const stats = derive(state);
   const damage = stats.tapDamage * stats.comboBonus * (weak ? stats.crit : 1);
-  const { shards, events } = dealDamage(state, damage, stats);
-  return [{ type: 'tap', weak, damage, shards, combo: state.combo }, ...events];
+  const { shards, events } = dealDamage(state, damage, stats, random);
+  const type = kind === 'lightning' ? 'lightning' : 'tap';
+  return [{ type, weak, damage, shards, combo: state.combo }, ...events];
 }
 
 /** Advance time by a small step (a frame, not hours: see collectOffline). */
-export function tick(state, dt) {
+export function tick(state, dt, random = Math.random) {
   if (state.combo > 0) {
     state.comboTimer -= dt;
     if (state.comboTimer <= 0) state.combo = 0;
@@ -106,14 +152,16 @@ export function tick(state, dt) {
     resetGem(state);
     return [{ type: 'spawn' }];
   }
-  const stats = derive(state);
-  if (!stats.droneDamage) return [];
-  state.droneTimer += dt * stats.droneRate;
+  const { droneDamage, droneRate } = derive(state);
+  if (!droneDamage || (has(state, 'echo') && state.combo === 0)) return [];
+  state.droneTimer += dt * droneRate;
   if (state.droneTimer < 1) return [];
   const volleys = Math.floor(state.droneTimer);
   state.droneTimer -= volleys;
+  if (has(state, 'hive')) addCombo(state, volleys);
+  const stats = derive(state);
   const damage = stats.droneDamage * volleys;
-  const { shards, events } = dealDamage(state, damage, stats);
+  const { shards, events } = dealDamage(state, damage, stats, random);
   return [{ type: 'drone', damage, shards }, ...events];
 }
 
@@ -153,10 +201,40 @@ export function convert(state, recipeId, count) {
   return true;
 }
 
-/** Pay for time away. Drones earn shards but do not break the gem. */
+export function canCraft(state, relic) {
+  return !state.relics[relic.id] && state.wallet.prism >= relic.prisms
+    && relic.gems.every((gem) => state.essence[gem] >= relic.essence);
+}
+
+/** Make a relic, and equip it if a slot is free. */
+export function craft(state, id) {
+  const relic = RELICS.find((r) => r.id === id);
+  if (!relic || !canCraft(state, relic)) return false;
+  state.wallet.prism -= relic.prisms;
+  for (const gem of relic.gems) state.essence[gem] -= relic.essence;
+  state.relics[id] = true;
+  toggleRelic(state, id);
+  return true;
+}
+
+/** Equip a relic, or take it off. Swapping is free. */
+export function toggleRelic(state, id) {
+  if (has(state, id)) {
+    state.equipped = state.equipped.filter((other) => other !== id);
+    return true;
+  }
+  if (state.relics[id] !== true || state.equipped.length >= RELIC_SLOTS) return false;
+  state.equipped = [...state.equipped, id];
+  return true;
+}
+
+/**
+ * Pay for time away. Drones earn shards but do not break the gem. Relics are
+ * left out: they are about how you play, and Echo Engine would cancel the pay.
+ */
 export function collectOffline(state, seconds) {
   if (!(seconds >= OFFLINE.minSeconds)) return null;
-  const stats = derive(state);
+  const stats = derive({ ...state, equipped: [] });
   const counted = Math.min(seconds, stats.offlineSeconds);
   const shards = Math.floor(stats.dps * counted * OFFLINE.efficiency * stats.shardRate);
   if (shards <= 0) return null;
@@ -178,6 +256,11 @@ export function deserialize(text) {
   const state = newState(amount(raw.lastSeen));
   for (const id of Object.keys(state.wallet)) state.wallet[id] = amount(raw.wallet?.[id]);
   for (const { id, max } of UPGRADES) state.upgrades[id] = Math.min(Math.floor(amount(raw.upgrades?.[id])), max);
+  for (const list of ['essence', 'dry']) state[list] = state[list].map((_, i) => Math.floor(amount(raw[list]?.[i])));
+  for (const { id } of RELICS) state.relics[id] = raw.relics?.[id] === true;
+  if (Array.isArray(raw.equipped)) {
+    state.equipped = RELICS.map((r) => r.id).filter((id) => state.relics[id] && raw.equipped.includes(id)).slice(0, RELIC_SLOTS);
+  }
   state.unlocked = Math.max(1, Math.floor(amount(raw.unlocked, 1)));
   state.stage = Math.min(state.unlocked, Math.max(1, Math.floor(amount(raw.stage, 1))));
   state.broken = Math.floor(amount(raw.broken));

@@ -18,6 +18,8 @@ const GEM_VERTEX = /* glsl */ `
   }
 `;
 
+export const MAX_WEAK = 2; // weak points the shader can light
+
 const GEM_FRAGMENT = /* glsl */ `
   #define BOUNCES 4
   uniform vec4 planes[${MAX_FACES}];
@@ -26,7 +28,7 @@ const GEM_FRAGMENT = /* glsl */ `
   uniform vec3 glow;   // colour of the inner light
   uniform vec3 heart;  // where that light sits
   uniform float heat;  // how bright it is
-  uniform vec4 weak;   // weak point position, and its strength
+  uniform vec4 weak[${MAX_WEAK}]; // position of each weak point, and its strength
   uniform mat4 modelMatrix;
   varying vec3 vPos;
   varying vec3 vNormal;
@@ -90,7 +92,9 @@ const GEM_FRAGMENT = /* glsl */ `
       }
       len = max(len, 0.0);
       color += through * glow * heat * halo(p, d, len, heart, 7.0);
-      color += through * vec3(1.0, 0.55, 0.16) * weak.w * halo(p, d, len, weak.xyz, 38.0);
+      for (int i = 0; i < ${MAX_WEAK}; i++) {
+        if (weak[i].w > 0.0) color += through * vec3(1.0, 0.55, 0.16) * weak[i].w * halo(p, d, len, weak[i].xyz, 38.0);
+      }
       through *= pow(tint, vec3(len * 1.3 + 0.45));
       p += d * len;
       vec3 leaving = refract(d, -wall, 1.6);

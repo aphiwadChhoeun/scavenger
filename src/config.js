@@ -62,3 +62,26 @@ export const GEMS = [
   { name: 'Violet Engine', hue: 268 },
   { name: 'Ember Crown', hue: 20 },
 ];
+
+// Each gem drops its own essence. The guarantee counts breaks of that gem only.
+export const DROPS = { chance: 0.1, guarantee: 10 };
+
+export const RELIC_SLOTS = 3;
+
+// Relics change a rule. `gems` are positions in GEMS; each relic takes
+// `essence` of both. The numbers in `RELIC_RULES` are used by game.js.
+export const RELIC_RULES = {
+  twinCrit: 0.6, stormTaps: 10, hiveTap: 0.5, glassCrit: 3, echoDrones: 3,
+};
+export const RELICS = [
+  { id: 'twin', name: 'Twin Fault', gems: [0, 4], essence: 8, prisms: 5,
+    text: 'Two weak points at once, each dealing 40% less.' },
+  { id: 'storm', name: 'Storm Chisel', gems: [2, 3], essence: 8, prisms: 5,
+    text: 'Every 10th tap also sends lightning to the weak point.' },
+  { id: 'hive', name: 'Hive Core', gems: [1, 7], essence: 8, prisms: 15,
+    text: 'Drones build combo and gain its bonus. Taps deal half damage.' },
+  { id: 'glass', name: 'Glass Hammer', gems: [5, 6], essence: 8, prisms: 15,
+    text: 'Weak points deal triple damage. A normal tap ends the combo.' },
+  { id: 'echo', name: 'Echo Engine', gems: [8, 9], essence: 8, prisms: 40,
+    text: 'Drones deal triple damage, but only fire during a combo.' },
+];

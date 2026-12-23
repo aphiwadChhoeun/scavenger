@@ -7,10 +7,10 @@
 // plane maps straight to the screen.
 import * as THREE from '../vendor/three/three.module.js';
 import { FRACTURES } from './config.js';
-import { gemInfo, stageHp } from './game.js';
+import { derive, gemInfo, stageHp } from './game.js';
 import { formatNumber } from './format.js';
 import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, moveSolid } from './gems.js';
-import { createCracks, crystalMesh, dispose } from './crystal.js';
+import { MAX_WEAK, createCracks, crystalMesh, dispose } from './crystal.js';
 import { LOOKS, createDrones } from './drones.js';
 
 const TAU = Math.PI * 2;
@@ -25,6 +25,8 @@ const DEBRIS_LIFETIME = 1.5;
 const BEAM_LIFETIME = 0.16; // then the spot it hit cools down
 const BEAM_COOLDOWN = 0.45;
 const BEAM_HUE = 203;
+const BOLT_LIFETIME = 0.28;
+const DROP_LIFETIME = 1.5;
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -34,6 +36,19 @@ function tracePath(ctx, points, close) {
   ctx.beginPath();
   points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   if (close) ctx.closePath();
+}
+
+const noWeakPoints = () => Array.from({ length: MAX_WEAK }, () => new THREE.Vector4());
+
+/** A lightning path between two screen points. */
+function jagged(from, to) {
+  const steps = 9;
+  const dx = to.x - from.x, dy = to.y - from.y;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const off = i % steps ? rand(-0.13, 0.13) : 0; // the ends stay put
+    return [from.x + dx * t - dy * off, from.y + dy * t + dx * off];
+  });
 }
 
 function prune(list, keep, drop) {
@@ -128,10 +143,12 @@ export function createScene(canvas, overlay) {
     glow: { value: new THREE.Color() },
     heart: { value: new THREE.Vector3(0, 0, -0.1) },
     heat: { value: 0 },
-    weak: { value: new THREE.Vector4(0, 0, 0, 0) },
+    weak: { value: noWeakPoints() },
   };
 
   const shards = [];
+  const bolts = []; // Storm Chisel lightning
+  const drops = []; // essence rising from a broken gem
   const sparksList = [];
   const labels = [];
   const rings = [];
@@ -147,7 +164,7 @@ export function createScene(canvas, overlay) {
   let time = 0;
   let squash = 0, shake = 0, flash = 0, flare = 0;
   let intro = 0; // seconds of "gem arrives" animation left
-  let weak;
+  let weaks = [];
   let damage = 0; // what the cracks show; eases towards the real damage
   let damageGoal = 0;
   let fresh = 0; // flash on cracks that have just grown
@@ -163,7 +180,7 @@ export function createScene(canvas, overlay) {
     scratch.copy(point).project(camera);
     return { x: (scratch.x + 1) * width / 2, y: (1 - scratch.y) * height / 2 };
   }
-  const weakOnScreen = () => toScreen(new THREE.Vector3(...weak.point).applyMatrix4(holder.matrixWorld));
+  const weakOnScreen = (weak) => toScreen(new THREE.Vector3(...weak.point).applyMatrix4(holder.matrixWorld));
 
   function resize(walletPoint) {
     const box = canvas.getBoundingClientRect();
@@ -275,13 +292,32 @@ export function createScene(canvas, overlay) {
     gemMeshes = gem.levels[level].map((solid) => crystalMesh(solid, look));
     holder.add(...gemMeshes);
     drawCracks();
-    // Move the weak point if the surface under it has just gone.
-    const under = weak && frontHit(gem.levels[level], weak.point[0], weak.point[1]);
-    if (!under || Math.abs(under.point[2] - weak.point[2]) > 0.02) weak = newWeakPoint(weak);
+    // Move any weak point whose surface has just gone.
+    weaks.forEach((weak, i) => {
+      const under = frontHit(gem.levels[level], weak.point[0], weak.point[1]);
+      if (!under || Math.abs(under.point[2] - weak.point[2]) > 0.02) moveWeakPoint(i);
+    });
   }
 
-  /** A spot facing the player, with solid gem all around it. */
-  function newWeakPoint(from) {
+  const moveWeakPoint = (i) => { weaks[i] = newWeakPoint(); };
+
+  function resetWeakPoints(count = weaks.length) {
+    weaks = [];
+    while (weaks.length < count) weaks.push(newWeakPoint());
+  }
+
+  function nearestWeakPoint(x, y) {
+    let best = { index: 0, distance: Infinity };
+    weaks.forEach((weak, index) => {
+      const p = weakOnScreen(weak);
+      const distance = Math.hypot(x - p.x, y - p.y);
+      if (distance < best.distance) best = { index, distance };
+    });
+    return best;
+  }
+
+  /** A spot facing the player, with solid gem all around it, away from the current ones. */
+  function newWeakPoint() {
     const solids = gem.levels[level];
     let fallback = null;
     for (let tries = 0; tries < 80; tries++) {
@@ -292,7 +328,7 @@ export function createScene(canvas, overlay) {
       if (!hit || hit.normal[2] < 0.2) continue;
       const spot = { point: hit.point, age: 0, spin: rand(0, TAU) };
       fallback ??= spot;
-      if (from && Math.hypot(x - from.point[0], y - from.point[1]) < 0.4) continue;
+      if (weaks.some((w) => Math.hypot(x - w.point[0], y - w.point[1]) < 0.4)) continue;
       const around = [[0.09, 0], [-0.09, 0], [0, 0.09], [0, -0.09]].map(([dx, dy]) => frontHit(solids, x + dx, y + dy));
       if (around.some((h) => !h || h.point[2] - hit.point[2] > 0.12)) continue;
       return spot;
@@ -302,11 +338,10 @@ export function createScene(canvas, overlay) {
 
   const weakRadius = () => Math.max(24, R * 0.15);
 
-  /** What is under this point: null (missed), or whether it is the weak point. */
+  /** What is under this point: null (missed), or whether it is a weak point. */
   function hitTest(x, y) {
     if (Math.hypot(x - cx, y - cy) > R * 1.08) return null;
-    const w = weakOnScreen();
-    return { weak: Math.hypot(x - w.x, y - w.y) <= weakRadius() * 1.25 };
+    return { weak: nearestWeakPoint(x, y).distance <= weakRadius() * 1.25 };
   }
 
   // ---- Effects ----
@@ -344,7 +379,7 @@ export function createScene(canvas, overlay) {
     const small = {
       ...look,
       tint: { value: look.tint.value.clone().multiply(look.tint.value).multiply(look.tint.value) },
-      weak: { value: new THREE.Vector4() },
+      weak: { value: noWeakPoints() },
       heart: { value: new THREE.Vector3() },
       heat: { value: 0.2 },
     };
@@ -396,6 +431,7 @@ export function createScene(canvas, overlay) {
   /** React to one game event. `at` is where the player tapped, if they did. */
   function play(event, state, at) {
     matchStage(state.stage);
+    matchRelics(state);
     const x = at?.x ?? cx + rand(-0.4, 0.4) * R;
     const y = at?.y ?? cy + rand(-0.4, 0.4) * R;
     switch (event.type) {
@@ -412,12 +448,24 @@ export function createScene(canvas, overlay) {
           sparks(x, y, 26, R * 3, 45);
           throwShards(x, y, 7, 2.4);
           label(x, y - 18, formatNumber(event.damage), 30, '#ffd98a');
-          weak = newWeakPoint(weak);
+          moveWeakPoint(nearestWeakPoint(x, y).index);
         } else {
           sparks(x, y, 7, R * 1.7);
           throwShards(x, y, 2, 1.8);
           label(x, y - 14, formatNumber(event.damage), 19, '#eef3ee');
         }
+        break;
+      }
+      case 'lightning': {
+        // It leaves the weak point where it is, so it never spoils the player's aim.
+        const to = weakOnScreen(weaks[0]);
+        bolts.push({ path: jagged({ x, y }, to), age: 0 });
+        flare = 1;
+        shake = Math.max(shake, 0.25);
+        ring(to.x, to.y, R * 0.45, 0.35, 45);
+        sparks(to.x, to.y, 22, R * 2.6, 45);
+        throwShards(to.x, to.y, 5, 2.2);
+        label(to.x, to.y - 18, formatNumber(event.damage), 26, '#ffd98a');
         break;
       }
       case 'drone': {
@@ -448,6 +496,10 @@ export function createScene(canvas, overlay) {
         flash = 1;
         shake = 1;
         break;
+      case 'essence':
+        drops.push({ hue, age: 0 });
+        ring(cx, cy, R * 1.2, 0.8);
+        break;
       case 'spawn':
         arrive();
         break;
@@ -459,15 +511,21 @@ export function createScene(canvas, overlay) {
     tilt.x = tilt.y = tilt.vx = tilt.vy = 0;
     clearCracks();
     setLevel(0);
-    weak = newWeakPoint();
+    resetWeakPoints();
   }
 
   function matchStage(stage) {
     if (stage === gemStage) return;
     setStage(stage);
-    weak = newWeakPoint();
+    resetWeakPoints();
     intro = 0.45;
     tilt.x = tilt.y = tilt.vx = tilt.vy = 0;
+  }
+
+  /** Twin Fault adds a weak point. */
+  function matchRelics(state) {
+    const { weakPoints } = derive(state);
+    if (weakPoints !== weaks.length) resetWeakPoints(weakPoints);
   }
 
   function update(dt, elapsed = dt) {
@@ -480,8 +538,10 @@ export function createScene(canvas, overlay) {
     fresh *= Math.exp(-dt * 2.2);
     damage += (damageGoal - damage) * (1 - Math.exp(-dt * 9));
     intro = Math.max(0, intro - dt);
-    weak.age += dt;
-    if (weak.age > WEAK_LIFETIME) weak = newWeakPoint(weak);
+    weaks.forEach((weak, i) => {
+      weak.age += dt;
+      if (weak.age > WEAK_LIFETIME) moveWeakPoint(i);
+    });
 
     for (const [angle, speed] of [['x', 'vx'], ['y', 'vy']]) {
       tilt[speed] += (-90 * tilt[angle] - 9 * tilt[speed]) * dt;
@@ -518,12 +578,14 @@ export function createScene(canvas, overlay) {
       if (shot.wait <= 0) fire(shot.drone);
     }
     prune(shots, (s) => s.wait > 0);
-    for (const list of [labels, rings, beams]) for (const item of list) item.age += dt;
+    for (const list of [labels, rings, beams, bolts, drops]) for (const item of list) item.age += dt;
     prune(shards, (p) => p.age < p.life);
     prune(sparksList, (p) => p.age < p.life);
     prune(debris, (d) => d.age < DEBRIS_LIFETIME, (d) => dispose(d.mesh));
     prune(labels, (l) => l.age < 0.8);
     prune(rings, (r) => r.age < r.life);
+    prune(bolts, (b) => b.age < BOLT_LIFETIME);
+    prune(drops, (d) => d.age < DROP_LIFETIME);
     prune(beams, (b) => b.age < BEAM_LIFETIME + BEAM_COOLDOWN);
   }
 
@@ -543,7 +605,7 @@ export function createScene(canvas, overlay) {
 
   // ---- Drawing ----
 
-  const weakStrength = () => clamp(weak.age / 0.18, 0, 1) * clamp((WEAK_LIFETIME - weak.age) / 0.4, 0, 1);
+  const weakStrength = (weak) => clamp(weak.age / 0.18, 0, 1) * clamp((WEAK_LIFETIME - weak.age) / 0.4, 0, 1);
 
   function drawWorld(state, showWeak) {
     const heat = state.fracture / FRACTURES.length;
@@ -558,7 +620,10 @@ export function createScene(canvas, overlay) {
     bursts = Math.max(bursts, Math.ceil(real * CRACK_BURSTS));
     holder.visible = state.respawn <= 0;
     look.heat.value = 0.22 + damage * 0.5 * pulse + flare * 0.5 + squash * 0.15;
-    look.weak.value.set(...weak.point, showWeak ? weakStrength() * 1.3 : 0);
+    look.weak.value.forEach((light, i) => {
+      if (showWeak && weaks[i]) light.set(...weaks[i].point, weakStrength(weaks[i]) * 1.3);
+      else light.w = 0;
+    });
     cracks.uniforms.damage.value = damage;
     cracks.uniforms.heat.value = clamp((damage - 0.45) * 1.3, 0, 0.7) * pulse + flare * 0.15;
     cracks.uniforms.fresh.value = fresh;
@@ -592,12 +657,12 @@ export function createScene(canvas, overlay) {
     renderer.render(world, camera);
   }
 
-  function drawWeakPoint() {
-    const { x, y } = weakOnScreen();
+  function drawWeakPoint(weak) {
+    const { x, y } = weakOnScreen(weak);
     const r = weakRadius();
     ctx.save();
     ctx.translate(x, y);
-    ctx.globalAlpha = weakStrength();
+    ctx.globalAlpha = weakStrength(weak);
     ctx.globalCompositeOperation = 'lighter';
     const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.4);
     glow.addColorStop(0, 'rgba(255, 236, 180, 0.9)');
@@ -652,10 +717,52 @@ export function createScene(canvas, overlay) {
     ctx.lineCap = 'butt';
   }
 
+  function drawBolt(bolt) {
+    const power = 1 - (bolt.age / BOLT_LIFETIME) ** 2;
+    ctx.lineJoin = 'round';
+    tracePath(ctx, bolt.path, false);
+    for (const [line, lightness, alpha] of [[14, 60, 0.18], [6, 72, 0.5], [2.2, 96, 1]]) {
+      ctx.lineWidth = line;
+      ctx.strokeStyle = hsl(45, 95, lightness, alpha * power);
+      ctx.stroke();
+    }
+    ctx.lineJoin = 'miter';
+  }
+
+  /** A small bright gem that rises out of the break and fades. */
+  function drawDrop(drop) {
+    const t = drop.age / DROP_LIFETIME;
+    const size = R * 0.13 * Math.min(1, drop.age / 0.15);
+    const y = cy - R * 0.75 * (1 - (1 - t) ** 3);
+    ctx.save();
+    ctx.translate(cx, y);
+    ctx.globalAlpha = 1 - t ** 4;
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 3);
+    glow.addColorStop(0, hsl(drop.hue, 90, 70, 0.7));
+    glow.addColorStop(1, hsl(drop.hue, 90, 60, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(-size * 3, -size * 3, size * 6, size * 6);
+    tracePath(ctx, [[0, -size], [size * 0.75, -size * 0.3], [0, size], [-size * 0.75, -size * 0.3]], true);
+    ctx.fillStyle = hsl(drop.hue, 75, 66);
+    ctx.fill();
+    ctx.strokeStyle = hsl(drop.hue, 90, 92);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = '700 20px "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(12, 18, 18, 0.7)';
+    ctx.strokeText('+1 essence', 0, size + 26);
+    ctx.fillStyle = hsl(drop.hue, 80, 85);
+    ctx.fillText('+1 essence', 0, size + 26);
+    ctx.restore();
+  }
+
   function drawEffects() {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     if (holder.visible) beams.forEach(drawBeam);
+    bolts.forEach(drawBolt);
     ctx.globalAlpha = 1;
     for (const r of rings) {
       const t = r.age / r.life;
@@ -686,10 +793,12 @@ export function createScene(canvas, overlay) {
       ctx.fillText(l.text, l.x, y);
     }
     ctx.globalAlpha = 1;
+    drops.forEach(drawDrop);
   }
 
   function draw(state) {
     matchStage(state.stage);
+    matchRelics(state);
     // A reload or a reset can change the damage without an event.
     if (state.respawn <= 0 && state.fracture !== level) setLevel(state.fracture);
     const calm = calmQuery.matches;
@@ -705,7 +814,7 @@ export function createScene(canvas, overlay) {
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     ctx.translate(dx, dy);
-    if (showWeak) drawWeakPoint();
+    if (showWeak) weaks.forEach(drawWeakPoint);
     drawEffects();
     ctx.restore();
     if (!calm && flash > 0.01) {
@@ -715,6 +824,7 @@ export function createScene(canvas, overlay) {
   }
 
   setStage(1);
+  resetWeakPoints(1);
   poseGem();
 
   // Draw one of everything now, so the first break does not stall while the
@@ -730,7 +840,7 @@ export function createScene(canvas, overlay) {
 
   return {
     resize, hitTest, play, update, draw,
-    get weakPoint() { return weakOnScreen(); },
+    get weakPoints() { return weaks.map(weakOnScreen); },
     get center() { return { x: cx, y: cy }; },
     get stats() { return { scale: quality.scale, dpr, calls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, programs: renderer.info.programs.length, debris: debris.length }; },
   };

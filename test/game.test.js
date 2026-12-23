@@ -44,7 +44,7 @@ test('breaking unlocks the next stage once, blocks taps, then respawns', () => {
   const s = g.newState();
   s.upgrades.chisel = 100;
   const events = g.tap(s);
-  assert.deepEqual(types(events), ['tap', 'break']);
+  assert.deepEqual(types(events), ['tap', 'break', 'essence']);
   assert.equal(s.unlocked, 2);
   assert.equal(s.stage, 1);
   assert.deepEqual(g.tap(s), []);

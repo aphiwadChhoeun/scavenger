@@ -6,7 +6,7 @@
 
 ## 1. Summary
 
-A browser clicker about cracking giant gems. A huge gem fills the middle of the screen. The player taps it to deal damage, every hit throws off shards, and shards are refined into rarer currencies that buy ways to earn faster. Breaking a gem unlocks a tougher one. Some gems will also drop special materials for crafting.
+A browser clicker about cracking giant gems. A huge gem fills the middle of the screen. The player taps it to deal damage, every hit throws off shards, and shards are refined into rarer currencies that buy ways to earn faster. Breaking a gem unlocks a tougher one. Each gem also drops its own essence, used to craft relics that change how the game plays.
 
 - **Platform:** desktop and phone browsers, single player, saved on the device
 - **Session (proposed):** 5-15 minutes active, with progress continuing while away
@@ -31,7 +31,7 @@ Use these to accept or reject features. They are working assumptions until the p
 | Seconds | Chase the weak point, keep the combo alive |
 | Minutes | Reach the next fracture, buy upgrades, break the gem |
 | Hours | Push stages, collect what drones mined while away |
-| Days | Craft relics (Planned), prestige (Proposed) |
+| Days | Craft relics, prestige (Proposed) |
 
 ## 4. Mining (Built)
 
@@ -58,7 +58,7 @@ The first break of the newest stage unlocks the next one. The player chooses whe
 
 There are 10 gems, which repeat after stage 10 with a "+1" in the name: Verdigris Geode, Amber Heart, Drowned Sapphire, Rust Garnet, Moss Peridot, Rose Relic, Glacier Core, Brass Idol, Violet Engine, Ember Crown.
 
-**Known weakness:** old stages have no reward of their own, so there is little reason to return. Special drops (section 8) are meant to fix this.
+Old stages are worth revisiting for their essence (section 8), until the relic that uses it is made.
 
 ## 6. Currencies (Built)
 
@@ -100,23 +100,25 @@ The cost of the next level is base x growth^level.
 | 49-60 | Crystal-core | Glowing blue crystal on its back |
 | 61-72 | Relic | Ivory hull, pale gold trim, halo ring |
 
-## 8. Special drops and crafting (Planned, next)
+## 8. Special drops and crafting (Built)
 
-Special drops and crafting are part of the original idea. The details here are proposals.
+**Essence.** Each of the 10 gems drops its own. A break has a 10% chance, guaranteed on the 10th break of that gem without one. The first break of the newest stage always drops one. Drone breaks count, and stages 11 and up drop the same ten.
 
-- **Essence:** each of the 10 gems drops its own essence, so each stage stays worth visiting.
-- **Drop chance:** 10% per break, guaranteed by the 10th break without one. The first break of a new stage always drops one.
-- **Relics:** crafted from several essences plus prisms. A relic changes a rule rather than adding a percentage.
-- **Slots:** 3 at first. Relics can be swapped freely, so experimenting costs nothing.
+**Relics.** Each is crafted once and kept. There are 3 slots, and swapping is free. A relic changes a rule rather than adding a percentage. Each costs 8 of both essences, plus prisms.
 
-| Example relic | Made from | Effect |
-| --- | --- | --- |
-| Storm Chisel | Sapphire + Garnet | Every 10th tap chains lightning to the weak point |
-| Twin Fault | Geode + Peridot | Two weak points at once, each dealing less |
-| Hive Core | Brass Idol + Amber | Drones build combo, but taps deal half damage |
-| Glass Hammer | Glacier + Rose | Weak points deal triple, but a normal tap ends the combo |
+| Relic | Made from | Prisms | Effect | Suits |
+| --- | --- | --- | --- | --- |
+| Twin Fault | Geode + Peridot | 5 | Two weak points at once, each dealing 40% less | Fast aiming |
+| Storm Chisel | Sapphire + Garnet | 5 | Every 10th tap also sends lightning to the weak point | Fast tapping |
+| Hive Core | Amber + Brass Idol | 15 | Drones build combo and gain its bonus; taps deal half | Watching |
+| Glass Hammer | Rose + Glacier | 15 | Weak points deal triple; a normal tap ends the combo | Careful aiming |
+| Echo Engine | Violet Engine + Ember Crown | 40 | Drones deal triple, but only fire during a combo | Watching, with Hive Core |
 
-**Done when** a player can choose between at least two setups that feel different, and has a reason to revisit an old stage.
+Lightning counts as a weak-point hit but does not move the weak point. Relics do not affect pay while away.
+
+**Balance,** simulated as total damage compared with no relics: Glass Hammer gives about 3x to a player who only hits weak points, Storm Chisel 3-7x to one who never aims, and Hive Core with Echo Engine 5-11x to one who only watches. Echo Engine alone does little for an active player. Every bonus is a fixed multiple or limited by the combo maximum, so none compounds.
+
+**Known weakness:** essence has no use once its relic is made.
 
 ## 9. Later layers (Proposed)
 

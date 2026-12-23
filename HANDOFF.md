@@ -4,9 +4,9 @@ As of 2026-12-22, version 0.1. For whoever picks this up next, person or agent.
 
 ## Where things stand
 
-The core loop is playable: tapping, weak points, combos, fractures, drones, three currencies, eight upgrades, stages, saving and pay while away.
+The core loop is playable: tapping, weak points, combos, fractures, drones, three currencies, eight upgrades, stages, essence drops, five relics, saving and pay while away.
 
-**Next up:** special drops and relic crafting (GDD section 8). Its details are proposals, so agree them with the owner before building.
+**Next up:** not decided. GDD section 9 lists proposals, and question 1 in section 12 sets their order. Agree the details with the owner before building.
 
 The design document is [docs/GDD.md](docs/GDD.md). It covers what the game should be; this file covers the code. The owner keeps a copy at `/Users/achhoeun/src/agent/docs/specs/2026-12-22-scavenger-gdd.md`, so update both together.
 
@@ -33,6 +33,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - `scene.js` and `ui.js` never change game state. Player actions go through `main.js`.
 - The weak point's position lives in `scene.js`. The rules are only told whether a tap hit it.
 - All balance numbers are in `config.js`.
+- Relic effects are in `derive()`, `tap()` and `tick()` in `game.js`. `tap()` and `tick()` take an optional `random` function, so tests can control drops.
 - The gem is a set of convex solids built in `gems.js`. `crystal.js` traces light through each one, using its faces as shader inputs. A solid can have at most `MAX_FACES` faces; the tests check this.
 - Drones are drawn as instanced parts in `drones.js`; `scene.js` draws their lasers. At most 12 are shown. After that, each level gives one drone the next of six looks, until level 72. `LOOKS` holds the paint colours, and each part in `createDrones()` says which looks have it. Looks come from the drone level, so nothing extra is saved.
 - Cracks are paths from `growCracks()` in `gems.js`, revealed as health falls. `scene.js` starts each new burst where the player hit; those spots are not saved, so a reload redraws the cracks in their usual places.
@@ -43,6 +44,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 - **Balance or a new gem:** edit `config.js`, then run the simulator. A new gem also needs a model: add a function to `MODELS` in `gems.js`, in the same order as `GEMS`.
 - **New upgrade:** add it to `UPGRADES`, then use its level in `derive()` in `game.js`. Its row and save field appear automatically.
+- **New relic:** add it to `RELICS`, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
 - **New event:** return it from `game.js`, then handle it in `play()` in `scene.js` and `audio.js`.
 - **New saved field:** add it to `newState()` *and* `deserialize()`. Anything `deserialize()` does not copy is lost on reload.
 
@@ -58,8 +60,9 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 19 tests pass: 11 for the rules, 5 for the gem models and cracks, and 3 for which look each drone has.
+- 35 tests pass: 11 for the core rules, 16 for drops and relics, 5 for the gem models and cracks, and 3 for which look each drone has.
 - In the desktop app's built-in browser: tapping, breaking, buying, converting, stage changes, reloading, pay while away and a phone-sized layout, with no console errors.
+- Relics, in the same browser: a drop, crafting, full slots, two weak points, lightning, reloading and a phone-sized layout. Hive Core, Echo Engine and the combined balance were checked by tests and simulation only.
 - Drawing the 3D scene took about 2 ms per frame, GPU included, on a laptop with integrated AMD graphics at 644 x 768. A break takes 11-19 ms once.
 
 **Not checked:** how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode, the Erase progress button, and pacing with real players. `scene.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.

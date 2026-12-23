@@ -35,10 +35,16 @@
     <div class="tabs" role="tablist" aria-label="Menus">
       <button role="tab" id="tab-workshop" aria-controls="workshop" aria-selected="true" type="button">Workshop</button>
       <button role="tab" id="tab-exchange" aria-controls="exchange" aria-selected="false" tabindex="-1" type="button">Exchange</button>
+      <button role="tab" id="tab-relics" aria-controls="relics" aria-selected="false" tabindex="-1" type="button">Relics</button>
       <button role="tab" id="tab-stages" aria-controls="stages" aria-selected="false" tabindex="-1" type="button">Stages</button>
     </div>
     <section role="tabpanel" id="workshop" aria-labelledby="tab-workshop"></section>
     <section role="tabpanel" id="exchange" aria-labelledby="tab-exchange" hidden></section>
+    <section role="tabpanel" id="relics" aria-labelledby="tab-relics" hidden>
+      <h2 class="group" id="relic-slots"></h2>
+      <p class="note">Each gem you break can drop its own essence. Swapping relics is free.</p>
+      <div id="relic-list"></div>
+    </section>
     <section role="tabpanel" id="stages" aria-labelledby="tab-stages" hidden>
       <div id="stage-list" class="stage-list"></div>
       <button id="reset" class="quiet danger" type="button">Erase progress</button>

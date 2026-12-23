@@ -1,5 +1,5 @@
 import * as game from './game.js';
-import { RECIPES } from './config.js';
+import { GEMS, RECIPES } from './config.js';
 import { createScene } from './scene.js';
 import { createAudio } from './audio.js';
 import { createUi } from './ui.js';
@@ -40,7 +40,7 @@ function handle(events, at) {
   for (const event of events) {
     scene.play(event, state, at);
     audio.play(event);
-    if (event.type === 'break' && event.unlockedNext) ui.toast(`Stage ${state.unlocked} unlocked`);
+    if (event.type === 'break' && event.unlockedNext) ui.toast(`Stage ${state.unlocked} unlocked. You found ${GEMS[game.gemIndex(state.stage)].name} essence.`);
   }
 }
 
@@ -51,6 +51,12 @@ const ui = createUi({
   convert(id, count) {
     const recipe = RECIPES.find((r) => r.id === id);
     if (game.convert(state, id, count === 'max' ? game.maxConvert(state, recipe) : count)) changed({ type: 'buy' });
+  },
+  craft(id) {
+    if (game.craft(state, id)) changed({ type: 'craft' });
+  },
+  toggleRelic(id) {
+    if (game.toggleRelic(state, id)) changed({ type: 'buy' });
   },
   goToStage(stage, relative = false) {
     if (game.goToStage(state, relative ? state.stage + stage : stage)) changed();

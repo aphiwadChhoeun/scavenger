@@ -68,6 +68,14 @@ export function createAudio() {
       noise(0.9, 1.2, 1400);
       tone(90, 0.8, 0.8, { slideTo: 30 });
       [0, 4, 7, 12].forEach((n, i) => tone(523 * 2 ** (n / 12), 0.5, 0.3, { delay: 0.12 + i * 0.07 }));
+    } else if (event.type === 'lightning') {
+      noise(0.22, 0.8, 5200);
+      tone(1400, 0.18, 0.2, { type: 'sawtooth', slideTo: 180 });
+    } else if (event.type === 'essence') {
+      [12, 16, 19, 24].forEach((n, i) => tone(523 * 2 ** (n / 12), 0.6, 0.2, { type: 'sine', delay: 0.35 + i * 0.09 }));
+    } else if (event.type === 'craft') {
+      noise(0.15, 0.5, 2600);
+      [0, 7, 12, 19].forEach((n, i) => tone(392 * 2 ** (n / 12), 0.5, 0.3, { delay: i * 0.08 }));
     } else if (event.type === 'buy') {
       tone(520, 0.1, 0.25, { slideTo: 780 });
     }
