@@ -183,8 +183,8 @@ Real players will be slower. **No one has playtested this pacing yet.**
 
 ## 11. Look, sound and controls (Built)
 
-- **Look:** a dark salvage-yard background, with a 3D crystal whose shape and colour set the mood of each stage. Each of the 10 gems has its own model. Amber is reserved for weak points, combos and the main action; drone lasers are cool blue so they never compete with it.
-- **Feedback:** cracks spread from where the player hits, dark at first and glowing as the gem nears breaking; a chunk breaks off at each fracture; shards fly to the wallet; shake and flash are saved for weak points, fractures and breaks.
+- **Look:** a dark cavern over a still lake, lit by a 3D crystal whose shape and colour set the mood of each stage. The cave brightens as the gem weakens and goes dark when it breaks. Each of the 10 gems has its own model. Amber is reserved for weak points, combos and the main action; drone lasers are cool blue so they never compete with it.
+- **Feedback:** cracks spread from where the player hits, dark at first and glowing as the gem nears breaking; a chunk breaks off at each fracture; shards fly to the wallet; shake and flash are saved for weak points, fractures and breaks. Each hit also flickers on the cave walls and ripples the lake, more for bigger hits; broken pieces sink.
 - **Sound:** generated in the browser. Weak-point hits climb a musical scale with the combo.
 - **Layout:** the main area follows the tab. Exchange shows the converter machine; Workshop, Relics and Stages show the gem. The tabs sit beside it, or below it on phones.
 - **Controls:** mouse, touch, or Space/Enter. Keyboard taps cannot hit weak points.

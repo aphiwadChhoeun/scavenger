@@ -159,8 +159,13 @@ const GEM_FRAGMENT = /* glsl */ `
     }
 
     color += bevel * (tint * 0.3 + 0.02) * (0.6 + 0.8 * max(n.y, 0.0));
+    #ifdef GLOWING
+    // Highlights stay brighter than white, for bloom.js to spread and tone down.
+    gl_FragColor = vec4(min(pow(max(color, 0.0), vec3(1.4)) * 0.95, vec3(6.0)), 1.0);
+    #else
     color = color * (2.2 * color + 0.12) / (color * (2.1 * color + 0.75) + 0.16);
     gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+    #endif
     #ifdef OBJECT
     gl_FragColor.a = fade;
     #endif
@@ -168,10 +173,13 @@ const GEM_FRAGMENT = /* glsl */ `
   }
 `;
 
-/** `object` holds the uniforms of something sealed inside; see stone.js. */
-export function crystalMaterial(shared, object = null) {
+/**
+ * `object` holds the uniforms of something sealed inside; see stone.js.
+ * `glowing` is for pictures finished by bloom.js.
+ */
+export function crystalMaterial(shared, object = null, glowing = false) {
   return new THREE.ShaderMaterial({
-    defines: object ? { OBJECT: '', OBJECT_BEND: '0.12' } : {},
+    defines: { ...(object && { OBJECT: '', OBJECT_BEND: '0.12' }), ...(glowing && { GLOWING: '' }) },
     vertexShader: GEM_VERTEX,
     fragmentShader: GEM_FRAGMENT,
     uniforms: {
@@ -184,10 +192,10 @@ export function crystalMaterial(shared, object = null) {
 }
 
 /** A mesh for one solid. `shared` uniforms are common to the whole gem. */
-export function crystalMesh(solid, shared, object = null) {
+export function crystalMesh(solid, shared, object = null, glowing = false) {
   const positions = [];
   const normals = [];
-  const material = crystalMaterial(shared, object);
+  const material = crystalMaterial(shared, object, glowing);
   solid.forEach((f, i) => {
     material.uniforms.planes.value[i].set(...f.n, f.d);
     for (let j = 1; j < f.corners.length - 1; j++) {
@@ -258,7 +266,8 @@ function lineMaterial(uniforms) {
       float hot = clamp(heat + tipGlow(vCrack.y), 0.0, 1.6);
       vec3 light = mix(glow, vec3(1.0), 0.05 + 0.3 * hot) * groove * hot * 0.9;
       light += glow * shade * shade * hot * 0.35;
-      light += (glow * 0.4 + 0.3) * lip * 0.4;
+      light *= 1.0 + 1.6 * hot; // bright enough to glow
+      light += (glow * 0.3 + 0.08) * lip * 0.3;
       float dark = max(groove * (0.88 - 0.35 * min(hot, 1.0)), shade * 0.35);
       gl_FragColor = vec4(light, dark);
       #include <colorspace_fragment>

@@ -1,8 +1,8 @@
-// Draws the gem and everything that flies off it. Holds visual state only;
-// the numbers come from game.js events.
+// Draws the gem, its cavern and everything that flies off it. Holds visual
+// state only; the numbers come from game.js events.
 //
-// Two canvases: three.js draws solid things on `canvas`, and flat effects
-// (numbers, sparks, rings, the weak point) go on `overlay` above it. World
+// Two canvases: three.js draws the world on `canvas`, and flat effects
+// (numbers, rings, the weak point) go on `overlay` above it. World
 // units are gem radii, with the gem at the origin, so a point on the z = 0
 // plane maps straight to the screen.
 import * as THREE from '../vendor/three/three.module.js';
@@ -16,6 +16,10 @@ import { createRelics } from './relics.js';
 import { OBJECTS } from './objects.js';
 import { createStone } from './stone.js';
 import { createQuality } from './quality.js';
+import { createBloom } from './bloom.js';
+import { LAKE, createCavern } from './cavern.js';
+import { evenOut } from './cavelight.js';
+import { createSmoke, createSparks } from './particles.js';
 
 const TAU = Math.PI * 2;
 const CAMERA_DISTANCE = 5.5;
@@ -29,6 +33,14 @@ const DEBRIS_LIFETIME = 1.5;
 const BEAM_LIFETIME = 0.16; // then the spot it hit cools down
 const BEAM_COOLDOWN = 0.45;
 const BEAM_HUE = 203;
+const BEAM_COLOR = new THREE.Color(1.2, 4.2, 7); // brighter than white, so it glows
+const AMBER = new THREE.Color('#ff9a2e');
+const BURSTS = 5; // of sparks at once
+// From best to cheapest
+const STEPS = [
+  { scale: 1, reflect: true, glow: true }, { scale: 0.75, reflect: true, glow: true }, { scale: 0.56, reflect: true, glow: true },
+  { scale: 0.56, reflect: false, glow: true }, { scale: 0.42, reflect: false, glow: false },
+];
 const RESIST_COLOR = '#93a5a8'; // damage numbers for hits the gem's trait weakened
 const RELIC_HUES = Object.fromEntries(RELICS.map((relic) => [relic.id, relic.hue]));
 const BOLT_LIFETIME = 0.28;
@@ -67,33 +79,6 @@ function prune(list, keep, drop) {
   list.length = n;
 }
 
-function createBackdrop() {
-  const material = new THREE.ShaderMaterial({
-    depthTest: false,
-    depthWrite: false,
-    uniforms: { center: { value: new THREE.Vector2() }, radius: { value: 1 }, glow: { value: new THREE.Color() }, power: { value: 0 } },
-    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: /* glsl */ `
-      uniform vec2 center;
-      uniform float radius;
-      uniform vec3 glow;
-      uniform float power;
-      void main() {
-        float d = length(gl_FragCoord.xy - center) / radius;
-        float light = pow(clamp(1.0 - d / 2.5, 0.0, 1.0), 2.0);
-        gl_FragColor = vec4(vec3(0.0061, 0.0103, 0.0103) + glow * light * power, 1.0);
-        #include <colorspace_fragment>
-        // A little noise hides banding in the dark gradient.
-        gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
-      }
-    `,
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -2;
-  return mesh;
-}
-
 function createDust() {
   const spots = Array.from({ length: 70 }, () => [rand(-3, 3), rand(-3, 3), rand(-3, 1.5)]).flat();
   const geometry = new THREE.BufferGeometry();
@@ -120,16 +105,15 @@ function createGlow(hue) {
 export function createScene(canvas, overlay) {
   const ctx = overlay.getContext('2d');
   const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
   const world = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 30);
   camera.position.z = CAMERA_DISTANCE;
 
-  const key = new THREE.DirectionalLight('#fff4e0', 2.6);
-  key.position.set(-2, 3, 3);
-  world.add(key, new THREE.HemisphereLight('#cfe3e0', '#2a3431', 1.6));
-
-  const backdrop = createBackdrop();
+  const bloom = createBloom(renderer);
+  const cavern = createCavern();
+  const root = new THREE.Group(); // all that the lake reflects
+  const floating = new THREE.Group(); // the part of it that hangs in the air
   const dust = createDust();
   const drones = createDrones(renderer, MAX_DRONES);
   const relics = createRelics();
@@ -143,7 +127,19 @@ export function createScene(canvas, overlay) {
   );
   shardMesh.frustumCulled = false;
   shardMesh.count = 0;
-  world.add(backdrop, dust, holder, shardMesh, drones.group, relics.group);
+  const beamMesh = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2),
+    new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }),
+    MAX_DRONES * 2, // each may bounce
+  );
+  beamMesh.frustumCulled = false;
+  beamMesh.renderOrder = 5;
+  beamMesh.count = 0;
+  const bursts3d = Array.from({ length: BURSTS }, () => createSparks(LAKE, 420));
+  const smoke = createSmoke();
+  floating.add(holder, shardMesh, drones.group, relics.group, beamMesh);
+  root.add(cavern.group, dust, floating, smoke.object, ...bursts3d.map((burst) => burst.object));
+  world.add(root, cavern.lake);
 
   // Uniforms shared by every solid in the gem.
   const look = {
@@ -173,7 +169,12 @@ export function createScene(canvas, overlay) {
   let gem, hue, gemStage, level;
   let gemMeshes = [];
   let time = 0;
+  let even = 1; // evens out how bright each gem's inner light looks
   let squash = 0, shake = 0, flash = 0, flare = 0;
+  const rayColor = new THREE.Color(); // of the light leaking past it
+  const glowColor = new THREE.Color(); // of the light the gem gives off
+  let wave = { x: 0.5, y: 0.5, age: 0, power: 0 }; // a shockwave that bends the view
+  let sinceDraw = 0;
   let intro = 0; // seconds of "gem arrives" animation left
   let weaks = [];
   let damage = 0; // what the cracks show; eases towards the real damage
@@ -198,8 +199,8 @@ export function createScene(canvas, overlay) {
     width = Math.max(1, box.width);
     height = Math.max(1, box.height);
     cx = width / 2;
-    cy = height * 0.56;
-    R = Math.max(1, Math.min(width * 0.34, height * 0.29));
+    cy = height * 0.54; // leaves room for the lake
+    R = Math.max(1, Math.min(width * 0.34, height * 0.275));
     // Make one world unit at the gem's depth exactly R pixels.
     camera.aspect = width / height;
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / R / 2 / CAMERA_DISTANCE));
@@ -213,10 +214,14 @@ export function createScene(canvas, overlay) {
     ctx.setTransform(overlayRatio, 0, 0, overlayRatio, 0, 0);
   }
 
-  const quality = createQuality([1, 0.75, 0.56, 0.42], (scale) => {
+  const quality = createQuality(STEPS, ({ scale, reflect }) => {
     dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    bloom.resize(size.x, size.y);
+    cavern.resize(size.x, size.y, reflect);
+    smoke.uniforms.pixels.value = size.y;
   });
 
   // ---- The gem ----
@@ -227,7 +232,9 @@ export function createScene(canvas, overlay) {
     hue = gemInfo(stage).hue;
     look.tint.value.setHSL(hue / 360, 0.8, 0.6);
     look.glow.value.setHSL(((hue + 12) % 360) / 360, 0.9, 0.5);
-    backdrop.material.uniforms.glow.value.setHSL(hue / 360, 0.6, 0.38);
+    glowColor.setHSL(hue / 360, 0.95, 0.5);
+    even = evenOut(glowColor);
+    cavern.setHue(hue);
     dust.material.color.setHSL(hue / 360, 0.35, 0.75);
     clearCracks();
     setLevel(0);
@@ -271,7 +278,7 @@ export function createScene(canvas, overlay) {
   function setLevel(next) {
     level = next;
     gemMeshes.forEach(dispose);
-    gemMeshes = gem.levels[level].map((solid) => crystalMesh(solid, look));
+    gemMeshes = gem.levels[level].map((solid) => crystalMesh(solid, look, null, true));
     holder.add(...gemMeshes);
     drawCracks();
     // Move any weak point whose surface has just gone.
@@ -338,6 +345,17 @@ export function createScene(canvas, overlay) {
     }
   }
 
+  let nextBurst = 0;
+  /** Light up the cave, ripple the lake and throw sparks for an event at a point on the screen. */
+  function strike(type, x, y, { color = glowColor, dull = false } = {}) {
+    const at = toWorld(x, y, 0.55);
+    const result = cavern.hit(type, at, color, calmQuery.matches);
+    bursts3d[nextBurst].start(at, color, result.sparks * (dull ? 0.4 : 1));
+    nextBurst = (nextBurst + 1) % BURSTS;
+    if (!result.wave) return;
+    wave = { x: x / width, y: 1 - y / height, age: 0, power: result.wave };
+  }
+
   // Shards pop out, fall for a moment, then fly to the wallet.
   function throwShards(x, y, count, speed) {
     const n = calmQuery.matches ? Math.ceil(count / 3) : count;
@@ -368,10 +386,10 @@ export function createScene(canvas, overlay) {
     for (const solid of solids) {
       if (debris.length >= MAX_DEBRIS) dispose(debris.shift().mesh);
       const c = centerOf(solid);
-      const mesh = crystalMesh(moveSolid(solid, c.map((v) => -v)), small);
+      const mesh = crystalMesh(moveSolid(solid, c.map((v) => -v)), small, null, true);
       mesh.position.fromArray(c).applyMatrix4(holder.matrixWorld);
       mesh.quaternion.copy(holder.quaternion);
-      world.add(mesh);
+      root.add(mesh);
       const out = new THREE.Vector3(...c).setZ(Math.max(0, c[2]) * 0.6).normalize();
       debris.push({
         mesh, age: 0,
@@ -432,12 +450,12 @@ export function createScene(canvas, overlay) {
           shake = Math.max(shake, 0.3);
           flare = 1;
           ring(x, y, R * 0.55, 0.35, 45);
-          sparks(x, y, 26, R * 3, 45);
+          strike('weak', x, y, { color: AMBER, dull: resisted });
           throwShards(x, y, 7, 2.4);
           label(x, y - 18, formatNumber(event.damage), resisted ? 24 : 30, resisted ? RESIST_COLOR : '#ffd98a');
           moveWeakPoint(nearestWeakPoint(x, y).index);
         } else {
-          sparks(x, y, resisted ? 4 : 7, R * (resisted ? 0.9 : 1.7), isHiding(state) ? leakHue(hue) : hue);
+          strike('tap', x, y, { color: isHiding(state) ? cracks.uniforms.glow.value : glowColor, dull: resisted });
           throwShards(x, y, resisted ? 1 : 2, 1.8);
           label(x, y - 14, formatNumber(event.damage), resisted ? 16 : 19, resisted ? RESIST_COLOR : '#eef3ee');
         }
@@ -452,7 +470,7 @@ export function createScene(canvas, overlay) {
         flare = 1;
         shake = Math.max(shake, 0.25);
         ring(to.x, to.y, R * 0.45, 0.35, 45);
-        sparks(to.x, to.y, 22, R * 2.6, 45);
+        strike('weak', to.x, to.y, { color: AMBER, dull: resisted });
         throwShards(to.x, to.y, 5, 2.2);
         label(to.x, to.y - 18, formatNumber(event.damage), resisted ? 21 : 26, resisted ? RESIST_COLOR : '#ffd98a');
         break;
@@ -473,7 +491,7 @@ export function createScene(canvas, overlay) {
           setLevel(event.level);
         }
         ring(cx, cy, R * 1.7, 0.5);
-        sparks(cx, cy, 40, R * 4);
+        strike('fracture', cx, cy);
         throwShards(cx, cy, 18, 3.2);
         flash = Math.max(flash, 0.4);
         shake = Math.max(shake, 0.6);
@@ -482,7 +500,8 @@ export function createScene(canvas, overlay) {
       case 'break':
         throwDebris(breakUp(gem.levels[level], calmQuery.matches ? 10 : 20), 2.6);
         ring(cx, cy, R * 2.6, 0.7);
-        sparks(cx, cy, 90, R * 5);
+        strike('break', cx, cy);
+        if (!calmQuery.matches) smoke.start(new THREE.Vector3(0, LAKE + 0.3, 0), look.glow.value.clone().multiplyScalar(0.3), 0.7);
         throwShards(cx, cy, event.quick ? 80 : 45, 4);
         if (event.quick) {
           ring(cx, cy, R * 1.8, 0.9, 45);
@@ -498,7 +517,7 @@ export function createScene(canvas, overlay) {
       case 'find':
         endReveal();
         shown = { gem: event.gem, stone: createStone(event.gem) };
-        world.add(shown.stone.group);
+        root.add(shown.stone.group);
         ring(cx, cy, R * 3.4, 1.4);
         break;
       case 'essence':
@@ -560,7 +579,10 @@ export function createScene(canvas, overlay) {
   function resume(replaced) {
     for (const list of [shards, sparksList, labels, rings, shots, beams, bolts, drops]) list.length = 0;
     prune(debris, () => false, (d) => dispose(d.mesh));
-    squash = shake = flash = flare = 0;
+    squash = shake = flash = flare = wave.power = 0;
+    cavern.settle();
+    smoke.stop();
+    for (const burst of bursts3d) burst.stop();
     if (replaced) arrive();
     quality.refresh();
   }
@@ -589,6 +611,12 @@ export function createScene(canvas, overlay) {
     fresh *= Math.exp(-dt * 2.2);
     damage += (damageGoal - damage) * (1 - Math.exp(-dt * 9));
     intro = Math.max(0, intro - dt);
+    sinceDraw += dt;
+    wave.age += dt;
+    wave.power *= Math.exp(-dt * 3.2);
+    cavern.update(dt);
+    smoke.update(dt);
+    for (const burst of bursts3d) burst.update(dt);
     weaks.forEach((weak, i) => {
       weak.age += dt;
       if (weak.age > WEAK_LIFETIME) moveWeakPoint(i);
@@ -623,6 +651,13 @@ export function createScene(canvas, overlay) {
       d.mesh.position.addScaledVector(d.v, dt);
       d.mesh.rotateOnWorldAxis(d.axis, d.spin * dt);
       d.mesh.scale.setScalar(clamp((DEBRIS_LIFETIME - d.age) / 0.5, 0.01, 1));
+      const { x, y, z } = d.mesh.position;
+      if (!d.wet && y < LAKE) {
+        d.wet = true;
+        cavern.splash(x, z, calmQuery.matches ? 0.15 : 0.6);
+        d.v.multiplyScalar(0.35);
+      }
+      if (y < LAKE - 0.4) d.mesh.visible = false; // or the lake would reflect it
     }
     for (const shot of shots) {
       shot.wait -= dt;
@@ -670,9 +705,9 @@ export function createScene(canvas, overlay) {
     damageGoal = real;
     bursts = Math.max(bursts, Math.ceil(real * CRACK_BURSTS));
     holder.visible = state.respawn <= 0;
-    look.heat.value = 0.22 + damage * 0.5 * pulse + flare * 0.5 + squash * 0.15;
+    look.heat.value = (0.22 + damage * 0.5 * pulse + flare * 0.5 + squash * 0.15) * even;
     look.weak.value.forEach((light, i) => {
-      if (showWeak && weaks[i]) light.set(...weaks[i].point, weakStrength(weaks[i]) * 1.3);
+      if (showWeak && weaks[i]) light.set(...weaks[i].point, weakStrength(weaks[i]) * 0.9);
       else light.w = 0;
     });
     // A gem hiding a find leaks another colour, kept dimmer so it does not turn white.
@@ -688,10 +723,15 @@ export function createScene(canvas, overlay) {
     cracks.uniforms.fresh.value = leaking ? fresh * 0.6 : fresh;
     poseStone(state);
 
-    const back = backdrop.material.uniforms;
-    back.center.value.set(cx * dpr, (height - cy) * dpr);
-    back.radius.value = R * dpr;
-    back.power.value = 0.16 + flare * 0.12 + (shown ? revealProgress(state).light * 0.3 : 0);
+    // A hiding gem gives nothing away until its cracks can be seen.
+    rayColor.copy(glowColor);
+    if (leaking) rayColor.lerp(cracks.uniforms.glow.value, smooth(clamp((damage - 0.03) / 0.12, 0, 1)));
+    cavern.light({
+      dt: sinceDraw, damage, beat: calmQuery.matches ? 1 : pulse, here: holder.visible,
+      rayColor,
+      extra: shown ? revealProgress(state).light * 0.25 : 0,
+    });
+    sinceDraw = 0;
     dust.rotation.y = time * 0.02;
     dust.position.y = Math.sin(time * 0.1) * 0.2;
 
@@ -727,7 +767,47 @@ export function createScene(canvas, overlay) {
     shardMesh.count = shards.length;
     shardMesh.instanceMatrix.needsUpdate = true;
     if (shardMesh.instanceColor) shardMesh.instanceColor.needsUpdate = true;
+    placeBeams();
+    render();
+  }
+
+  function render(show = true) {
+    const { glow } = quality.step;
+    bloom.uniforms.wave.value.set(wave.x, wave.y, wave.age * 0.9, wave.power);
+    bloom.uniforms.split.value = calmQuery.matches ? 0 : 0.001;
+    bloom.uniforms.time.value = time % 10;
+    cavern.reflect(renderer, world, camera, root, floating);
+    renderer.setRenderTarget(bloom.picture);
     renderer.render(world, camera);
+    bloom.finish(show, glow);
+  }
+
+  const beamPose = new THREE.Object3D(), beamColor = new THREE.Color(), along = new THREE.Vector3(), ahead = new THREE.Vector3(0, 0, 1);
+  /** Lay a laser from each drone that is firing, and its bounce off a mirrored gem. */
+  function placeBeams() {
+    let n = 0;
+    const lay = (from, to, thick, light) => {
+      along.copy(to).sub(from);
+      const length = along.length() || 1;
+      beamPose.position.copy(from).addScaledVector(along, 0.5);
+      beamPose.quaternion.setFromUnitVectors(ahead, along.divideScalar(length));
+      beamPose.scale.set(thick, thick, length);
+      beamPose.updateMatrix();
+      beamMesh.setMatrixAt(n, beamPose.matrix);
+      beamMesh.setColorAt(n++, beamColor.copy(BEAM_COLOR).multiplyScalar(light));
+    };
+    for (const beam of holder.visible ? beams : []) {
+      if (beam.age >= BEAM_LIFETIME || n > MAX_DRONES * 2 - 2) continue;
+      const power = 1 - (beam.age / BEAM_LIFETIME) ** 2;
+      const to = beam.spot.clone().applyMatrix4(holder.matrixWorld);
+      lay(drones.muzzle(beam.drone), to, 0.004 + power * 0.004, power);
+      if (beam.bounce === undefined) continue;
+      const out = new THREE.Vector3(Math.cos(beam.bounce), Math.sin(beam.bounce), 0.2).multiplyScalar(1.1).add(to);
+      lay(to, out, 0.004, power * 0.35);
+    }
+    beamMesh.count = n;
+    beamMesh.instanceMatrix.needsUpdate = true;
+    if (beamMesh.instanceColor) beamMesh.instanceColor.needsUpdate = true;
   }
 
   function drawWeakPoint(weak) {
@@ -736,6 +816,13 @@ export function createScene(canvas, overlay) {
     ctx.save();
     ctx.translate(x, y);
     ctx.globalAlpha = weakStrength(weak);
+    // Shade around it first, so it stands out on yellow gems too.
+    const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.5);
+    shade.addColorStop(0, 'rgba(30, 14, 2, 0.35)');
+    shade.addColorStop(0.65, 'rgba(30, 14, 2, 0.5)');
+    shade.addColorStop(1, 'rgba(30, 14, 2, 0)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(-r * 1.5, -r * 1.5, r * 3, r * 3);
     ctx.globalCompositeOperation = 'lighter';
     const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.4);
     glow.addColorStop(0, 'rgba(255, 236, 180, 0.9)');
@@ -766,6 +853,7 @@ export function createScene(canvas, overlay) {
     ctx.restore();
   }
 
+  /** The hot spot where a laser lands. */
   function drawBeam(beam) {
     const to = beamTarget(beam);
     const heat = 1 - beam.age / (BEAM_LIFETIME + BEAM_COOLDOWN);
@@ -777,27 +865,7 @@ export function createScene(canvas, overlay) {
     spot(R * 0.055, heat * heat * 0.9);
     if (beam.age >= BEAM_LIFETIME) return;
 
-    const from = toScreen(drones.muzzle(beam.drone));
-    const power = 1 - (beam.age / BEAM_LIFETIME) ** 2;
-    spot(R * 0.13, power * 0.7);
-    ctx.lineCap = 'round';
-    tracePath(ctx, [[from.x, from.y], [to.x, to.y]], false);
-    for (const [line, lightness, alpha] of [[R * 0.045, 60, 0.16], [R * 0.02, 70, 0.4], [R * 0.0075, 96, 1]]) {
-      ctx.lineWidth = Math.max(1, line * (0.5 + power * 0.5));
-      ctx.strokeStyle = hsl(BEAM_HUE, 95, lightness, alpha * power);
-      ctx.stroke();
-    }
-    if (beam.bounce !== undefined) {
-      const out = { x: to.x + Math.cos(beam.bounce) * R * 1.3, y: to.y - Math.sin(beam.bounce) * R * 1.3 };
-      const fade = ctx.createLinearGradient(to.x, to.y, out.x, out.y);
-      fade.addColorStop(0, hsl(BEAM_HUE, 95, 85, 0.8 * power));
-      fade.addColorStop(1, hsl(BEAM_HUE, 95, 75, 0));
-      tracePath(ctx, [[to.x, to.y], [out.x, out.y]], false);
-      ctx.lineWidth = Math.max(1, R * 0.012);
-      ctx.strokeStyle = fade;
-      ctx.stroke();
-    }
-    ctx.lineCap = 'butt';
+    spot(R * 0.13, (1 - (beam.age / BEAM_LIFETIME) ** 2) * 0.7);
   }
 
   function drawBolt(bolt) {
@@ -928,9 +996,9 @@ export function createScene(canvas, overlay) {
 
     const dx = calm ? 0 : rand(-1, 1) * shake * 11;
     const dy = calm ? 0 : rand(-1, 1) * shake * 11;
-    world.position.set(dx / R, -dy / R, 0);
+    root.position.set(dx / R, -dy / R, 0);
     drawWorld(state, showWeak);
-    world.position.set(0, 0, 0);
+    root.position.set(0, 0, 0);
     world.updateMatrixWorld();
 
     ctx.clearRect(0, 0, width, height);
@@ -941,7 +1009,7 @@ export function createScene(canvas, overlay) {
     drawEffects();
     ctx.restore();
     if (!calm && flash > 0.01) {
-      ctx.fillStyle = hsl(hue, 70, 88, flash * 0.5);
+      ctx.fillStyle = hsl(hue, 70, 88, flash * 0.25);
       ctx.fillRect(0, 0, width, height);
     }
   }
@@ -953,15 +1021,21 @@ export function createScene(canvas, overlay) {
   // Draw one of everything now, so the first break does not stall while the
   // browser compiles shaders. The spare solid keeps the crystal shader alive
   // when all of a gem's own solids are thrown away.
-  const spare = crystalMesh(gem.levels[0][0], look);
-  world.add(spare);
+  const spare = crystalMesh(gem.levels[0][0], look, null, true);
+  root.add(spare);
   const spareStone = createStone(0); // likewise for the first find
-  world.add(spareStone.group);
+  root.add(spareStone.group);
   drones.pose(MAX_DRONES * LOOKS.length, 0, 0, 1.5, false);
   relics.pose(RELICS.map((relic) => relic.id), 0.1, () => 1, false);
   shardMesh.setColorAt(0, new THREE.Color());
-  shardMesh.count = 1;
-  renderer.render(world, camera);
+  beamMesh.setColorAt(0, new THREE.Color());
+  shardMesh.count = beamMesh.count = 1;
+  const hidden = [smoke, ...bursts3d];
+  for (const { object } of hidden) object.visible = true;
+  bloom.resize(64, 64);
+  cavern.resize(64, 64, true);
+  render(false);
+  for (const { object } of hidden) object.visible = false;
   spare.removeFromParent();
   spareStone.group.removeFromParent();
   relics.reset();
@@ -972,6 +1046,6 @@ export function createScene(canvas, overlay) {
     setBookPoint(x, y) { book = { x, y }; },
     get weakPoints() { return weaks.map(weakOnScreen); },
     get center() { return { x: cx, y: cy }; },
-    get stats() { return { scale: quality.step, dpr, calls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, programs: renderer.info.programs.length, debris: debris.length }; },
+    get stats() { return { ...quality.step, dpr, calls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, programs: renderer.info.programs.length, debris: debris.length }; },
   };
 }

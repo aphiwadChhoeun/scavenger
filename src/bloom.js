@@ -1,4 +1,4 @@
-// The last steps of the machine's picture: glow around bright things, a
+// The last steps of each view's picture: glow around bright things, a
 // shockwave that bends the view, and film-like colour.
 import * as THREE from '../vendor/three/three.module.js';
 
@@ -43,6 +43,7 @@ const growMaterial = () => pass({ map: { value: null }, pixel: { value: new THRE
 const finalMaterial = () => pass({
   map: { value: null }, pixel: { value: new THREE.Vector2() }, glow: { value: null }, aspect: { value: 1 }, time: { value: 0 },
   wave: { value: new THREE.Vector4() }, // centre, radius and strength
+  glowing: { value: 1 }, // 0 leaves the glow out
   split: { value: 0 }, // how far colours part towards the corners
 }, /* glsl */ `
   uniform sampler2D map;
@@ -51,6 +52,7 @@ const finalMaterial = () => pass({
   uniform float aspect;
   uniform float time;
   uniform float split;
+  uniform float glowing;
   uniform vec4 wave;
   varying vec2 vUv;
 
@@ -88,7 +90,7 @@ const finalMaterial = () => pass({
     vec3 clean = smoothed(at);
     // Colours only part where there is something to see, away from the middle.
     c = mix(clean, vec3(c.r, clean.g, c.b), smoothstep(0.0008, 0.003, length(part)));
-    c += texture2D(glow, at).rgb * 0.15;
+    c += texture2D(glow, at).rgb * 0.15 * glowing;
     c *= 1.05 - 0.44 * smoothstep(0.35, 1.0, length(vUv - 0.5) * 1.25);
     c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
     gl_FragColor = vec4(c, 1.0);
@@ -124,15 +126,16 @@ export function createBloom(renderer) {
       levels.forEach((level, i) => level.setSize(Math.max(2, width >> (i + 1)), Math.max(2, height >> (i + 1))));
       final.uniforms.aspect.value = width / height;
     },
-    /** Finish the picture, and show it unless this is only a warm-up. */
-    finish(show = true) {
+    /** Finish the picture, and show it unless this is only a warm-up. `glow` can be left out to save time. */
+    finish(show = true, glow = true) {
       renderer.autoClear = false; // each pass covers or adds to its whole target
-      levels.forEach((level, i) => {
+      if (glow) levels.forEach((level, i) => {
         shrink.uniforms.first.value = i === 0;
         run(shrink, i ? levels[i - 1] : picture, level);
       });
-      for (let i = LEVELS - 1; i > 0; i--) run(grow, levels[i], levels[i - 1]);
+      if (glow) for (let i = LEVELS - 1; i > 0; i--) run(grow, levels[i], levels[i - 1]);
       final.uniforms.glow.value = levels[0].texture;
+      final.uniforms.glowing.value = Number(glow);
       if (show) run(final, picture, null);
       renderer.setRenderTarget(null);
       renderer.autoClear = true;
