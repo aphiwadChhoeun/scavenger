@@ -1,6 +1,7 @@
 import * as game from './game.js';
 import { GEMS, RECIPES } from './config.js';
 import { createScene } from './scene.js';
+import { createExchange } from './exchange.js';
 import { createAudio } from './audio.js';
 import { createUi } from './ui.js';
 import { createDrawer } from './drawer.js';
@@ -44,24 +45,29 @@ function showNews() {
   news = null;
 }
 
-// A find that breaks free behind the open drawer. The game waits with it, so
-// the player sees the whole reveal on closing the drawer.
+// A find that breaks free while the gem is out of sight, behind the open drawer
+// or the machine. The game waits with it, so the player sees the whole reveal
+// on coming back.
 let unseen = null;
+
+let view = 'gem'; // or 'exchange', which shows the converter machine
+let replaced = false; // whether the gem broke while the machine was in view
 
 function handle(events, at) {
   const find = events.find((event) => event.type === 'find');
   if (find) {
     state.finds[find.gem].date ??= Date.now();
     save();
-    if (drawer.isOpen) {
+    if (drawer.isOpen || view === 'exchange') {
       unseen = events;
-      drawer.setWaiting(find.gem);
+      if (drawer.isOpen) drawer.setWaiting(find.gem);
       return;
     }
   }
   for (const event of events) {
-    scene.play(event, state, at);
-    if (event.type !== 'essence' || !state.reveal) audio.play(event);
+    if (view === 'gem') scene.play(event, state, at);
+    else if (event.type === 'break') replaced = true;
+    if (view === 'gem' && (event.type !== 'essence' || !state.reveal)) audio.play(event);
     if (event.type === 'break' && event.unlockedNext) news = `Stage ${state.unlocked} unlocked. You found ${GEMS[game.gemIndex(state.stage)].name} essence.`;
   }
   showNews();
@@ -73,7 +79,10 @@ const ui = createUi({
   },
   convert(id, count) {
     const recipe = RECIPES.find((r) => r.id === id);
-    if (game.convert(state, id, count === 'max' ? game.maxConvert(state, recipe) : count)) changed({ type: 'buy' });
+    const made = count === 'max' ? game.maxConvert(state, recipe) : count;
+    if (!game.convert(state, id, made)) return;
+    changed();
+    exchange.convert(recipe, made, { 1: 'pulse', 10: 'surge', max: 'overload' }[count]);
   },
   craft(id) {
     if (game.craft(state, id)) changed({ type: 'craft' });
@@ -86,9 +95,14 @@ const ui = createUi({
     changed();
     showNews();
   },
+  showTab(id) { show(id === 'exchange' ? 'exchange' : 'gem'); },
   openCollection() {
+    // Keep a find that is waiting behind the machine a surprise.
+    const waiting = view === 'exchange' && state.reveal ? game.gemIndex(state.stage) : null;
+    drawer.setWaiting(waiting);
     drawer.open(state);
     game.markSeen(state);
+    if (waiting !== null) state.finds[waiting].seen = false;
     changed();
   },
   toggleMute() {
@@ -110,14 +124,42 @@ const ui = createUi({
 const drawer = createDrawer({
   onHunt(stage) {
     if (game.goToStage(state, stage)) changed();
+    if (view === 'exchange') ui.openTab('workshop');
   },
   onClose() {
     drawer.setWaiting(null);
-    const events = unseen;
-    unseen = null;
-    if (events) handle(events);
+    revealUnseen();
   },
 });
+
+/** Play a find that was waiting, once the gem is in sight. */
+function revealUnseen() {
+  if (!unseen || drawer.isOpen || view !== 'gem') return;
+  const events = unseen;
+  unseen = null;
+  handle(events);
+}
+
+const exchange = createExchange(scene.renderer, canvas, {
+  walletPoint: (currency) => pointOn(ui.walletCells[currency], 0.5),
+  onSound: (event) => audio.play(event),
+  onLand: (currency) => ui.landCurrency(currency),
+});
+
+/** Put the gem or the converter machine in the main area. */
+function show(next) {
+  if (next === view) return;
+  view = next;
+  ui.setView(view);
+  if (view === 'exchange') {
+    exchange.enter();
+    return;
+  }
+  exchange.leave();
+  scene.resume(replaced);
+  replaced = false;
+  revealUnseen();
+}
 
 function changed(sound) {
   audio.unlock();
@@ -130,6 +172,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   audio.unlock();
   const box = canvas.getBoundingClientRect();
+  if (view === 'exchange') { exchange.nudge(); return; }
   const at = { x: e.clientX - box.left, y: e.clientY - box.top };
   const hit = scene.hitTest(at.x, at.y);
   if (hit) handle(game.tap(state, hit), at);
@@ -139,15 +182,22 @@ canvas.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (e.repeat) return;
   audio.unlock();
-  handle(game.tap(state), scene.center);
+  if (view === 'exchange') exchange.nudge();
+  else handle(game.tap(state), scene.center);
 });
 
-function resize() {
+/** A spot on an element, in canvas pixels. `across` is a share of its width, or pixels past 1. */
+function pointOn(element, across) {
   const box = canvas.getBoundingClientRect();
-  const cell = ui.shardCell.getBoundingClientRect();
-  scene.resize({ x: cell.left - box.left + 14, y: cell.top - box.top + cell.height / 2 });
-  const button = document.getElementById('collection').getBoundingClientRect();
-  scene.setBookPoint(button.left - box.left + button.width / 2, button.top - box.top + button.height / 2);
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { x: left - box.left + (across > 1 ? across : width * across), y: top - box.top + height / 2 };
+}
+
+function resize() {
+  scene.resize(pointOn(ui.walletCells.shard, 14));
+  const button = pointOn(document.getElementById('collection'), 0.5);
+  scene.setBookPoint(button.x, button.y);
+  exchange.resize();
 }
 new ResizeObserver(resize).observe(canvas);
 
@@ -166,12 +216,17 @@ function frame(now) {
   last = now;
   if (elapsed >= 60) {
     payOffline(elapsed); // the tab was in the background, where frames stop
-  } else if (!unseen) {
+  } else if (!unseen && !(state.reveal && view === 'exchange')) { // a reveal waits to be watched
     game.advance(state, elapsed, handle);
   }
   const dt = Math.min(elapsed, 0.05);
-  scene.update(dt, elapsed);
-  if (!drawer.isOpen) scene.draw(state);
+  if (view === 'exchange') {
+    exchange.update(dt, elapsed, state);
+    if (!drawer.isOpen) exchange.draw();
+  } else {
+    scene.update(dt, elapsed);
+    if (!drawer.isOpen) scene.draw(state);
+  }
   drawer.update(state, dt);
   if (revealing && !state.reveal) ui.landFind();
   revealing = state.reveal;
@@ -192,8 +247,13 @@ setInterval(() => { if (!document.hidden) save(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 window.addEventListener('pagehide', () => { if (!document.hidden) save(); });
 requestAnimationFrame(frame);
+// Safari has no idle callback.
+(window.requestIdleCallback ?? ((run) => setTimeout(run, 1500)))(async () => {
+  await exchange.prepare();
+  resize(); // forget the slow frames this caused, or the picture quality drops
+}, { timeout: 4000 });
 
 // Open the page with ?debug to inspect or edit the game from the console.
 if (new URLSearchParams(location.search).has('debug')) {
-  window.scavenger = { get state() { return state; }, scene, game };
+  window.scavenger = { get state() { return state; }, scene, exchange, game };
 }

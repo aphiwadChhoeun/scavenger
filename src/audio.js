@@ -16,15 +16,21 @@ export function createAudio() {
     if (ctx?.state === 'suspended') ctx.resume();
   }
 
-  function tone(freq, length, volume, { type = 'triangle', slideTo = freq, delay = 0 } = {}) {
+  function tone(freq, length, volume, { type = 'triangle', slideTo = freq, delay = 0, rise = false } = {}) {
     const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
     osc.frequency.exponentialRampToValueAtTime(slideTo, t + length);
-    gain.gain.setValueAtTime(volume, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+    if (rise) { // swells, then cuts off
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.exponentialRampToValueAtTime(volume, t + length * 0.95);
+      gain.gain.linearRampToValueAtTime(0, t + length);
+    } else {
+      gain.gain.setValueAtTime(volume, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+    }
     osc.connect(gain).connect(out);
     osc.start(t);
     osc.stop(t + length);
@@ -84,6 +90,19 @@ export function createAudio() {
       tone(165, 0.9, 0.2, { type: 'sine', slideTo: 156 });
     } else if (event.type === 'find') {
       [0, 7, 12, 16, 19, 24].forEach((n, i) => tone(262 * 2 ** (n / 12), 1.6, 0.26, { type: 'sine', delay: 0.5 + i * 0.13 }));
+    } else if (event.type === 'charge') {
+      // The machine winds up until it strikes.
+      const { seconds, power } = event;
+      tone(55, seconds, 0.12 + power * 0.25, { type: 'sawtooth', slideTo: 55 + power * 110, rise: true });
+      tone(220, seconds, 0.05 + power * 0.1, { type: 'sine', slideTo: 440 + power * 660, rise: true });
+    } else if (event.type === 'clamp') {
+      noise(0.12, 0.5, 1100);
+      tone(140, 0.16, 0.4, { slideTo: 60 });
+    } else if (event.type === 'strike') {
+      const root = event.to === 'prism' ? 659 : 523;
+      noise(0.25 + event.power * 0.5, 0.5 + event.power * 0.6, 1300);
+      tone(95, 0.35 + event.power * 0.5, 0.7, { slideTo: 32 });
+      [0, 7, 12, 19].slice(0, event.power < 0.5 ? 2 : 4).forEach((n, i) => tone(root * 2 ** (n / 12), 0.9, 0.24, { type: 'sine', delay: 0.06 + i * 0.07 }));
     } else if (event.type === 'craft') {
       noise(0.15, 0.5, 2600);
       [0, 7, 12, 19].forEach((n, i) => tone(392 * 2 ** (n / 12), 0.5, 0.3, { delay: i * 0.08 }));

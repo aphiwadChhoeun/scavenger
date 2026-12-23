@@ -15,6 +15,7 @@ import { LOOKS, createDrones } from './drones.js';
 import { createRelics } from './relics.js';
 import { OBJECTS } from './objects.js';
 import { createStone } from './stone.js';
+import { createQuality } from './quality.js';
 
 const TAU = Math.PI * 2;
 const CAMERA_DISTANCE = 5.5;
@@ -213,39 +214,11 @@ export function createScene(canvas, overlay) {
     ctx.setTransform(overlayRatio, 0, 0, overlayRatio, 0, 0);
   }
 
-  // Lowers the 3D resolution if the device cannot keep up. Browsers also slow
-  // down pages for their own reasons, so a step that does not help is undone.
-  const quality = {
-    scale: 1, frames: 0, seconds: 0, before: 0, done: false,
-    reset() {
-      Object.assign(this, { frames: 0, seconds: 0, before: 0, done: false });
-      this.apply(1);
-    },
-    apply(scale) {
-      this.scale = scale;
-      dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(width, height, false);
-    },
-    measure(dt) {
-      if (document.hidden || this.done) return;
-      this.frames += 1;
-      this.seconds += dt;
-      if (this.seconds < 1.5) return;
-      const fps = this.frames / this.seconds;
-      this.frames = 0;
-      this.seconds = 0;
-      if (this.before && fps < this.before * 1.1) {
-        this.done = true;
-        this.apply(this.scale / 0.75);
-      } else if (fps < 40 && this.scale > 0.5) {
-        this.before = fps;
-        this.apply(this.scale * 0.75);
-      } else {
-        this.before = 0;
-      }
-    },
-  };
+  const quality = createQuality([1, 0.75, 0.56, 0.42], (scale) => {
+    dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height, false);
+  });
 
   // ---- The gem ----
 
@@ -579,6 +552,18 @@ export function createScene(canvas, overlay) {
     clearCracks();
     setLevel(0);
     resetWeakPoints();
+  }
+
+  /**
+   * The gem is back in view after the machine used the canvas. `replaced`
+   * means the gem was broken meanwhile, so its cracks are out of date.
+   */
+  function resume(replaced) {
+    for (const list of [shards, sparksList, labels, rings, shots, beams, bolts, drops]) list.length = 0;
+    prune(debris, () => false, (d) => dispose(d.mesh));
+    squash = shake = flash = flare = 0;
+    if (replaced) arrive();
+    quality.refresh();
   }
 
   function matchStage(stage) {
@@ -983,11 +968,11 @@ export function createScene(canvas, overlay) {
   relics.reset();
 
   return {
-    resize, hitTest, play, update, draw,
+    resize, hitTest, play, update, draw, resume, renderer,
     /** Where finds fly to, in the same coordinates as taps. */
     setBookPoint(x, y) { book = { x, y }; },
     get weakPoints() { return weaks.map(weakOnScreen); },
     get center() { return { x: cx, y: cy }; },
-    get stats() { return { scale: quality.scale, dpr, calls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, programs: renderer.info.programs.length, debris: debris.length }; },
+    get stats() { return { scale: quality.step, dpr, calls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, programs: renderer.info.programs.length, debris: debris.length }; },
   };
 }

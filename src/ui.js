@@ -158,6 +158,15 @@ export function createUi(actions) {
       t.tabIndex = active ? 0 : -1;
       $(t.getAttribute('aria-controls')).hidden = !active;
     }
+    actions.showTab(tab.getAttribute('aria-controls'));
+  }
+
+  const GEM_LABEL = $('scene').getAttribute('aria-label');
+  /** Swap what surrounds the canvas: the gem's bars, or nothing for the machine. */
+  function setView(view) {
+    const machine = view === 'exchange';
+    document.querySelector('.mine').classList.toggle('machine', machine);
+    $('scene').setAttribute('aria-label', machine ? 'Converter machine. Use the Exchange buttons to convert.' : GEM_LABEL);
   }
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => selectTab(tab));
@@ -268,6 +277,7 @@ export function createUi(actions) {
         button.disabled = most < (count === 'max' ? 1 : count);
       }
     }
+    $('surfaced-below').hidden = !state.reveal;
     updateEssence(state);
     updateRelics(state);
     updateStageList(state);
@@ -293,5 +303,15 @@ export function createUi(actions) {
     $('collection').animate([{ transform: 'scale(1.35)', background: '#ece7d8', color: '#121a1a' }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-out' });
   }
 
-  return { landFind, updateFast, updateSlow, toast, clearStages, shardCell: walletCells.shard };
+  /** A currency's total jumps as a new crystal reaches it. */
+  function landCurrency(id) {
+    if (calmQuery.matches) return;
+    walletCells[id].animate([{ transform: 'scale(1.2)', filter: 'brightness(1.6)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+  }
+
+  return {
+    landCurrency, setView, walletCells,
+    openTab(id) { selectTab($(`tab-${id}`)); },
+    landFind, updateFast, updateSlow, toast, clearStages,
+  };
 }

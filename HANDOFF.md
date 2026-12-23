@@ -4,7 +4,7 @@ As of 2026-12-23, version 0.1. For whoever picks this up next, person or agent.
 
 ## Where things stand
 
-The core loop is playable: tapping, weak points, combos, fractures, drones, three currencies, eight upgrades, stages, essence drops, five relics, three gem traits, a collection of ten rare finds, saving and pay while away.
+The core loop is playable: tapping, weak points, combos, fractures, drones, three currencies, eight upgrades, stages, essence drops, five relics, three gem traits, a collection of ten rare finds, saving and pay while away. Exchange shows a converter machine that animates every conversion.
 
 **Next up:** not decided. GDD section 9 lists proposals, and question 1 in section 12 sets their order. Agree the details with the owner before building.
 
@@ -44,6 +44,10 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - Breaking one returns a `find` event and sets `state.reveal`. The wait for the next gem, `respawn`, then times the whole reveal in `scene.js`.
 - A stone is `createStone()` in `stone.js`: the gem's solids, drawn by the crystal shader with `OBJECT` defined. The object is a flat drawing from `objects.js` used as a mask. It is bent much less than real light would be, so it can be recognised.
 - `drawer.js` is the collection screen. It has its own small WebGL canvas, copied into each space. If drones free a find while it is open, `main.js` holds those events and stops the game until it closes, so the reveal is never missed.
+- `main.js` holds the `view`: the gem (`scene.js`) or the converter machine (`exchange.js`). They share one renderer and only one is drawn. While the machine is in view, gem events are not played, and `scene.resume()` tidies the gem up on return.
+- The machine only shows conversions; `game.convert()` has already moved the currency. `conversion.js` times the blows and joins repeated clicks. `reactor.js` is the model: an `Assembly` joins its parts into one mesh per material, so add parts there rather than as separate meshes.
+- The machine's picture goes through `bloom.js`, in linear colour. It uses a compact format and FXAA because 4x MSAA doubled the frame time on integrated graphics. The floor reflection is the machine drawn again upside down.
+- If a find is freed while the machine is in view, the game waits, as it does behind the drawer. `unseen` in `main.js` holds the events.
 - Two canvases are stacked: `#scene` is three.js and takes the taps, `#effects` is 2D and sits on top.
 - three.js 0.188.0 is copied into `vendor/three`. To update it, replace `three.module.js`, `three.core.js` and `LICENSE` from the npm package.
 
@@ -65,17 +69,18 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - **Numbers overflow** at around stage 510, where gem health exceeds what JavaScript can store. Normal play is nowhere near this.
 - **Two open tabs overwrite each other's saves.** The last one to save wins.
 - **Pay while away trusts the device clock,** so it can be cheated. That's fine for a single-player game.
-- **The scene lowers its own resolution** when frames are slow, and undoes it if that did not help. `scavenger.scene.stats` shows the current scale.
+- **The scene lowers its own resolution** when frames are slow, and undoes it if that did not help. `scavenger.scene.stats` and `scavenger.exchange.stats` show the current scale.
 - **Hidden tabs report very low frame rates,** because browsers slow them down. Measure performance in a visible tab.
 
 ## What has been checked
 
-- 72 tests pass: 11 for the core rules, 16 for drops and relics, 13 for gem traits, 21 for rare finds, 6 for the gem models and cracks, 2 for the objects, and 3 for which look each drone has.
+- 79 tests pass: 7 for the timing of conversions, 11 for the core rules, 16 for drops and relics, 13 for gem traits, 21 for rare finds, 6 for the gem models and cracks, 2 for the objects, and 3 for which look each drone has.
 - In the desktop app's built-in browser: tapping, breaking, buying, converting, stage changes, reloading, pay while away and a phone-sized layout, with no console errors.
 - Relics, in the same browser: a drop, crafting, full slots, two weak points, lightning, reloading and a phone-sized layout. Hive Core, Echo Engine and the combined balance were checked by tests and simulation only.
 - Gem traits, in the same browser: all three gems, a quick break, a missed timer, the Stages list, reloading and a phone-sized layout.
 - Rare finds, in the same browser: the leak, the reveal and skipping it, changing stage midway, forced reduced motion, a find freed behind the open drawer, reloading then, 0 to 10 finds, keyboard use, a phone-sized layout and Erase progress. It ran at 120 frames a second, in the reveal and in the drawer with all ten.
 - A fresh reader shown only a picture named all ten objects, though it called the moth a butterfly first. The mask, lantern, gear and seedling were the least certain.
 - Drawing the 3D scene took about 2 ms per frame, GPU included, on a laptop with integrated AMD graphics at 644 x 768. A break takes 11-19 ms once.
+- The converter machine, in the same browser: all three order sizes, quick clicks on both currencies, leaving midway, a find freed behind it and behind the drawer on top of it, leaving midway through a reveal, forced reduced motion, keyboard tabs and a phone-sized layout. It ran at a steady 60 frames a second at 1360 x 820 on integrated AMD graphics, taking about 13 ms a frame.
 
-**Not checked:** how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode outside the rare finds, and pacing with real players. `scene.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.
+**Not checked:** how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode outside the rare finds, and pacing with real players. `scene.js`, `exchange.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.

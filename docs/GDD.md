@@ -82,6 +82,8 @@ The Volatile timer starts at the first damage from any source. Traits do not aff
 
 Exchange only goes upward. Each currency buys a different kind of power so that converting is a choice. A new tier should be added only with its own purpose.
 
+**The converter machine.** Exchange shows a reactor that plays each conversion: it charges, clamps and strikes, and the new crystal flies to the wallet. Bigger orders are more violent. The currency changes at the click, so the show never makes the player wait. Drones keep mining out of sight. A rare find they free pauses the game until the player returns to the gem.
+
 **Proposed:** automatic conversion as a later unlock, once doing it by hand becomes a chore.
 
 ## 7. Upgrades (Built)
@@ -184,7 +186,7 @@ Real players will be slower. **No one has playtested this pacing yet.**
 - **Look:** a dark salvage-yard background, with a 3D crystal whose shape and colour set the mood of each stage. Each of the 10 gems has its own model. Amber is reserved for weak points, combos and the main action; drone lasers are cool blue so they never compete with it.
 - **Feedback:** cracks spread from where the player hits, dark at first and glowing as the gem nears breaking; a chunk breaks off at each fracture; shards fly to the wallet; shake and flash are saved for weak points, fractures and breaks.
 - **Sound:** generated in the browser. Weak-point hits climb a musical scale with the combo.
-- **Layout:** the gem is always visible. Workshop, Exchange and Stages are tabs beside it, or below it on phones.
+- **Layout:** the main area follows the tab. Exchange shows the converter machine; Workshop, Relics and Stages show the gem. The tabs sit beside it, or below it on phones.
 - **Controls:** mouse, touch, or Space/Enter. Keyboard taps cannot hit weak points.
 - **Accessibility:** the system's reduced-motion setting turns off shake and flash and thins out particles.
 

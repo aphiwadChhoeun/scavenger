@@ -15,6 +15,11 @@ A browser clicker about cracking giant gems. Nothing to install and no build ste
 | `src/drones.js` | The drone model and how it moves |
 | `src/relics.js` | The artifacts that circle the gem for equipped relics |
 | `src/scene.js` | The 3D scene, plus flat effects: numbers, sparks, weak point |
+| `src/exchange.js` | The converter machine's scene, shown on the Exchange tab |
+| `src/reactor.js` | The machine's model and how it moves. Its shapes and metals are in `parts.js` |
+| `src/conversion.js` | When the machine charges, clamps and strikes. No browser code |
+| `src/particles.js`, `src/bloom.js` | The machine's sparks, smoke and lightning, and its glow |
+| `src/quality.js` | Lowers the resolution on slow devices |
 | `src/ui.js` | Wallet, tabs and buttons |
 | `src/audio.js` | Synthesized sounds |
 | `src/main.js` | Input, game loop, saving |

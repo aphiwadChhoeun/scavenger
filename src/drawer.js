@@ -168,7 +168,7 @@ export function createDrawer({ onHunt, onClose }) {
         renderer.setScissorTest(true);
       }
       // Start on the newest find, or else the gem being mined.
-      const newest = state.finds.findIndex((find) => find && !find.seen);
+      const newest = state.finds.findIndex((find, i) => find && !find.seen && i !== waiting);
       picked = newest >= 0 ? newest : (state.stage - 1) % GEMS.length;
       shown = '';
       dialog.showModal();
