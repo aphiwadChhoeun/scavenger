@@ -1,7 +1,7 @@
 // The HTML around the canvas. Rows are built once and then only updated, so
 // buttons never vanish under the player's finger.
 import { CURRENCIES, GEMS, RECIPES, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
-import { canCraft, derive, gemIndex, gemInfo, gemTrait, maxConvert, stageHp, stageYield, upgradeCost } from './game.js';
+import { canCraft, derive, gemIndex, gemInfo, gemTrait, maxConvert, maxHp, stageHp, stageYield, upgradeCost } from './game.js';
 import { formatNumber } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -216,7 +216,7 @@ export function createUi(actions) {
 
   /** Cheap enough to run every frame. */
   function updateFast(state) {
-    const max = stageHp(state.stage);
+    const max = maxHp(state);
     const share = state.hp / max;
     $('health-fill').style.transform = `scaleX(${share})`;
     setText($('health-text'), `${formatNumber(Math.ceil(state.hp))} / ${formatNumber(max)}`);
@@ -239,7 +239,7 @@ export function createUi(actions) {
     $('gem-trait').parentNode.style.setProperty('--hue', gem.hue);
     $('fuse').style.setProperty('--hue', gem.hue);
     $('health').style.setProperty('--hue', gem.hue);
-    $('health').setAttribute('aria-valuenow', String(Math.round((state.hp / stageHp(state.stage)) * 100)));
+    $('health').setAttribute('aria-valuenow', String(Math.round((state.hp / maxHp(state)) * 100)));
     $('prev').disabled = state.stage === 1;
     $('next').disabled = state.stage >= state.unlocked;
     $('next').classList.toggle('ready', state.stage < state.unlocked);

@@ -74,6 +74,17 @@ export const GEMS = [
 // Each gem drops its own essence. The guarantee counts breaks of that gem only.
 export const DROPS = { chance: 0.1, guarantee: 10 };
 
+// Rare finds, one per gem. The chance grows with time spent mining rather than
+// with breaks, so no stage is a faster hunt than another. Times are in seconds.
+export const HUNT = {
+  first: { average: 300, limit: 600 }, // the first find ever
+  later: { average: 900, limit: 1800 },
+  idleSeconds: 60, // the clock stops this long after the last tap
+  holdSeconds: 18, // a hiding gem has at least this much health, at the player's strength
+  tapsPerSecond: 4, weakShare: 0.3, // the player `strength` assumes
+  revealSeconds: 5, skipAfter: 1.5, flySeconds: 0.7,
+};
+
 export const RELIC_SLOTS = 3;
 
 // Relics change a rule. `gems` are positions in GEMS; each relic takes

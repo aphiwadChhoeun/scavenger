@@ -2,12 +2,14 @@
 // return events describing what happened, which the scene and UI react to.
 import {
   STAGE, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO, BASE_CRIT,
-  OFFLINE, CURRENCIES, RECIPES, UPGRADES, GEMS, TRAITS, DROPS, RELICS, RELIC_RULES, RELIC_SLOTS,
+  OFFLINE, CURRENCIES, RECIPES, UPGRADES, GEMS, TRAITS, DROPS, HUNT, RELICS, RELIC_RULES, RELIC_SLOTS,
 } from './config.js';
 
 const SAVE_VERSION = 1;
 
 export const stageHp = (stage) => Math.round(STAGE.baseHp * STAGE.hpGrowth ** (stage - 1));
+/** The current gem's full health. A gem hiding a find may have more than usual. */
+export const maxHp = (state) => state.held ?? stageHp(state.stage);
 export const stageYield = (stage) => STAGE.yieldGrowth ** (stage - 1);
 
 /** Which of the ten gems a stage has, and so which essence it drops. */
@@ -39,6 +41,12 @@ export function newState(now = 0) {
     upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, 0])),
     essence: GEMS.map(() => 0),
     dry: GEMS.map(() => 0), // breaks of each gem since it last dropped essence
+    finds: GEMS.map(() => null), // the rare find from each gem, once found
+    hiding: GEMS.map(() => false), // gems whose next copy holds a find
+    sinceRoll: 0, // hunting time since the last roll
+    sinceFind: 0, // hunting time since a find last went into hiding
+    held: null, // raised health of a gem hiding a find
+    idle: HUNT.idleSeconds, // since the last tap; the hunt waits for the first one
     relics: Object.fromEntries(RELICS.map((r) => [r.id, false])), // owned
     equipped: [],
     taps: 0, // since the last Storm Chisel strike
@@ -77,24 +85,41 @@ export function derive(state) {
   };
 }
 
+/**
+ * Damage per second from a typical player with these upgrades and relics,
+ * holding half of the maximum combo. Used to size gems, not to deal damage.
+ */
+export function strength(state, stage = state.stage) {
+  const glass = has(state, 'glass'); // its combo rarely lasts
+  const combo = glass ? 0 : Math.round(derive(state).comboMax / 2);
+  const stats = derive({ ...state, stage, combo });
+  const { tap: tapScale = 1, drone: droneScale = 1 } = gemTrait(stage) ?? {};
+  const tap = stats.tapDamage * stats.comboBonus * tapScale;
+  const perTap = (1 - HUNT.weakShare) + HUNT.weakShare * stats.crit
+    + (has(state, 'storm') ? stats.crit / RELIC_RULES.stormTaps : 0);
+  return HUNT.tapsPerSecond * tap * perTap + stats.dps * droneScale;
+}
+
 function dealDamage(state, damage, stats, random) {
-  const maxHp = stageHp(state.stage);
+  const fullHp = maxHp(state);
   const trait = gemTrait(state.stage);
   if (trait?.seconds && state.fuse === null) state.fuse = trait.seconds;
+  const untouched = state.hp === fullHp;
   const dealt = Math.min(damage, state.hp);
   state.hp -= dealt;
   let shards = dealt * stats.shardRate;
   const events = [];
+  if (untouched && state.hiding[gemIndex(state.stage)]) events.push({ type: 'leak' });
 
-  while (state.fracture < FRACTURES.length && state.hp <= maxHp * FRACTURES[state.fracture]) {
+  while (state.fracture < FRACTURES.length && state.hp <= fullHp * FRACTURES[state.fracture]) {
     state.fracture += 1;
-    const bonus = maxHp * FRACTURE_BONUS * stats.shardRate;
+    const bonus = fullHp * FRACTURE_BONUS * stats.shardRate;
     shards += bonus;
     if (state.hp > 0) events.push({ type: 'fracture', level: state.fracture, shards: bonus });
   }
   if (state.hp <= 0) {
     const quick = state.fuse > 0 && state.tapped;
-    const bonus = maxHp * BREAK_BONUS * stats.shardRate * (quick ? trait.breakBonus : 1);
+    const bonus = fullHp * BREAK_BONUS * stats.shardRate * (quick ? trait.breakBonus : 1);
     shards += bonus;
     state.broken += 1;
     state.respawn = RESPAWN_SECONDS;
@@ -123,6 +148,7 @@ function addCombo(state, count) {
 }
 
 export function tap(state, { weak = false, random = Math.random } = {}) {
+  state.idle = 0;
   if (state.respawn > 0) return [];
   state.tapped = true;
   if (!weak && has(state, 'glass')) state.combo = 0;
@@ -152,6 +178,7 @@ function strike(state, kind, random) {
 
 /** Advance time by a small step (a frame, not hours: see collectOffline). */
 export function tick(state, dt, random = Math.random) {
+  runHunt(state, dt);
   if (state.combo > 0) {
     state.comboTimer -= dt;
     if (state.comboTimer <= 0) state.combo = 0;
@@ -159,7 +186,7 @@ export function tick(state, dt, random = Math.random) {
   if (state.respawn > 0) {
     state.respawn -= dt;
     if (state.respawn > 0) return [];
-    resetGem(state);
+    arrive(state, random);
     return [{ type: 'spawn' }];
   }
   if (state.fuse > 0) state.fuse = Math.max(0, state.fuse - dt);
@@ -177,18 +204,53 @@ export function tick(state, dt, random = Math.random) {
   return [{ type: 'drone', damage, scale, shards }, ...events];
 }
 
+const isMissing = (state, gem) => !state.finds[gem] && !state.hiding[gem];
+
+/** The clock runs while an active player mines a gem whose find is missing. */
+function runHunt(state, dt) {
+  if (state.idle < HUNT.idleSeconds && isMissing(state, gemIndex(state.stage))) {
+    state.sinceRoll += dt;
+    state.sinceFind += dt;
+  }
+  state.idle += dt;
+}
+
+/** A gem appears, and may be hiding a find. */
+function arrive(state, random) {
+  const gem = gemIndex(state.stage);
+  if (isMissing(state, gem)) {
+    const first = !state.finds.some(Boolean) && !state.hiding.some(Boolean);
+    const { average, limit } = first ? HUNT.first : HUNT.later;
+    const chance = state.sinceFind >= limit ? 1 : 1 - Math.exp(-state.sinceRoll / average);
+    state.sinceRoll = 0;
+    if (random() < chance) {
+      state.hiding[gem] = true;
+      state.sinceFind = 0;
+    }
+  }
+  resetGem(state);
+}
+
+/** Without this, a gem the player has outgrown would break before its cracks showed. */
+function heldHp(state) {
+  if (!state.hiding[gemIndex(state.stage)]) return null;
+  const hp = Math.round(strength(state) * HUNT.holdSeconds);
+  return hp > stageHp(state.stage) ? hp : null;
+}
+
 function resetGem(state) {
-  state.hp = stageHp(state.stage);
+  state.held = heldHp(state);
+  state.hp = maxHp(state);
   state.fracture = 0;
   state.respawn = 0;
   state.fuse = null;
   state.tapped = false;
 }
 
-export function goToStage(state, stage) {
+export function goToStage(state, stage, random = Math.random) {
   if (!Number.isInteger(stage) || stage < 1 || stage > state.unlocked || stage === state.stage) return false;
   state.stage = stage;
-  resetGem(state);
+  arrive(state, random);
   return true;
 }
 

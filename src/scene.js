@@ -7,7 +7,7 @@
 // plane maps straight to the screen.
 import * as THREE from '../vendor/three/three.module.js';
 import { FRACTURES, RELICS, RELIC_RULES } from './config.js';
-import { derive, gemInfo, gemTrait, stageHp } from './game.js';
+import { derive, gemInfo, gemTrait, maxHp } from './game.js';
 import { formatNumber } from './format.js';
 import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, moveSolid } from './gems.js';
 import { MAX_WEAK, createCracks, crystalMesh, dispose } from './crystal.js';
@@ -264,7 +264,7 @@ export function createScene(canvas, overlay) {
 
   /** Start the next burst of cracks where the player hit, if it is due. */
   function crackAt(x, y, state) {
-    const due = Math.min(CRACK_BURSTS, Math.ceil((1 - state.hp / stageHp(state.stage)) * CRACK_BURSTS));
+    const due = Math.min(CRACK_BURSTS, Math.ceil((1 - state.hp / maxHp(state)) * CRACK_BURSTS));
     fresh = 1;
     if (due <= bursts) return;
     bursts = due;
@@ -627,7 +627,7 @@ export function createScene(canvas, overlay) {
   function drawWorld(state, showWeak) {
     const heat = state.fracture / FRACTURES.length;
     const pulse = 0.75 + Math.sin(time * (3 + heat * 5)) * 0.25;
-    const real = 1 - state.hp / stageHp(state.stage);
+    const real = 1 - state.hp / maxHp(state);
     if (real === 0 && bursts > 0) { // progress was erased
       clearCracks();
       drawCracks();
