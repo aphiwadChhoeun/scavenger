@@ -102,3 +102,82 @@ test('the first damage to a hiding gem leaks once', () => {
   assert.ok(g.tap(s, { random: never }).some((e) => e.type === 'leak'));
   assert.ok(!g.tap(s, { random: never }).some((e) => e.type === 'leak'));
 });
+
+function hiding(stage = 1) {
+  const s = hunter({ total: 1800 });
+  g.goToStage(s, stage, never);
+  return s;
+}
+const finish = (s) => { s.hp = 1; return g.tap(s, { random: never }); };
+
+test('breaking a hiding gem records the find and starts the reveal', () => {
+  const s = hiding(11);
+  const types = finish(s).map((e) => e.type);
+  assert.ok(types.indexOf('find') > types.indexOf('break'));
+  assert.deepEqual(s.finds[0], { stage: 11, broken: 1, date: null, seen: false });
+  assert.deepEqual([s.hiding[0], s.reveal, s.respawn], [false, true, 5]);
+});
+
+test('the reveal holds the combo and the next gem', () => {
+  const s = hiding();
+  s.combo = 10; s.comboTimer = 2;
+  finish(s);
+  g.tick(s, 4, never);
+  assert.deepEqual([s.combo, s.comboTimer, s.reveal], [10, 2, true]);
+  assert.deepEqual(g.tick(s, 1.1, never), [{ type: 'spawn' }]);
+  assert.equal(s.reveal, false);
+});
+
+test('a tap skips the reveal, but not at once', () => {
+  const s = hiding();
+  finish(s);
+  g.tick(s, 1, never); g.tap(s);
+  assert.equal(s.respawn, 4);
+  g.tick(s, 1, never); g.tap(s);
+  assert.equal(s.respawn, 0.7);
+});
+
+test('changing stage during a reveal keeps the find', () => {
+  const s = hiding();
+  finish(s);
+  g.goToStage(s, 2, never);
+  assert.ok(s.finds[0]);
+  assert.deepEqual([s.reveal, s.respawn, s.hp], [false, 0, g.stageHp(2)]);
+});
+
+test('finds and hiding gems survive a save', () => {
+  const s = hiding();
+  finish(s);
+  s.sinceFind = 1800;
+  g.goToStage(s, 2, never);
+  s.hp = 5;
+  const back = g.deserialize(g.serialize(s, 1));
+  assert.deepEqual(back.finds, s.finds);
+  assert.equal(back.hiding[1], true);
+  assert.equal(back.hp, g.maxHp(back));
+});
+
+test('old and damaged saves load with an empty or repaired collection', () => {
+  const old = JSON.parse(g.serialize(g.newState(), 1));
+  for (const key of ['finds', 'hiding', 'sinceRoll', 'sinceFind']) delete old[key];
+  old.wallet.shard = 77;
+  const a = g.deserialize(JSON.stringify(old));
+  assert.equal(a.wallet.shard, 77);
+  assert.deepEqual(a.finds, Array(10).fill(null));
+  old.finds = [{ stage: 'x' }, 5, { stage: 2, broken: -1, date: 'no', seen: 1 }];
+  old.hiding = 'yes';
+  old.sinceRoll = -4;
+  const b = g.deserialize(JSON.stringify(old));
+  assert.deepEqual(b.finds.slice(0, 3), [null, null, { stage: 2, broken: 0, date: null, seen: false }]);
+  assert.ok(b.hiding.every((h) => h === false));
+  assert.equal(b.sinceRoll, 0);
+});
+
+test('hunting goes to the toughest copy that breaks within a minute', () => {
+  const s = hunter({ upgrades: { chisel: 20 } });  // about 804 damage a second
+  assert.equal(g.huntStage(s, 0), 1);
+  s.upgrades.chisel = 130;                       // about 10 million
+  assert.equal(g.huntStage(s, 0), 11);
+  s.unlocked = 3;
+  assert.equal(g.huntStage(s, 5), null);
+});

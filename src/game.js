@@ -32,6 +32,7 @@ export function newState(now = 0) {
     hp: stageHp(1),
     fracture: 0,
     respawn: 0,
+    reveal: false, // whether that wait is for a find being shown
     fuse: null, // seconds left to break a Volatile gem, or null before its first damage
     tapped: false, // whether the player has hit this gem
     combo: 0,
@@ -127,9 +128,21 @@ function dealDamage(state, damage, stats, random) {
     if (unlockedNext) state.unlocked += 1;
     events.push({ type: 'break', shards: bonus, unlockedNext, quick });
     events.push(...dropEssence(state, unlockedNext, random));
+    events.push(...recordFind(state));
   }
   state.wallet.shard += shards;
   return { shards, events };
+}
+
+/** The find is safe from here on; `main.js` adds the date. */
+function recordFind(state) {
+  const gem = gemIndex(state.stage);
+  if (!state.hiding[gem]) return [];
+  state.hiding[gem] = false;
+  state.finds[gem] = { stage: state.stage, broken: state.broken, date: null, seen: false };
+  state.reveal = true;
+  state.respawn = HUNT.revealSeconds;
+  return [{ type: 'find', gem }];
 }
 
 function dropEssence(state, certain, random) {
@@ -149,6 +162,9 @@ function addCombo(state, count) {
 
 export function tap(state, { weak = false, random = Math.random } = {}) {
   state.idle = 0;
+  if (state.reveal && HUNT.revealSeconds - state.respawn >= HUNT.skipAfter) {
+    state.respawn = Math.min(state.respawn, HUNT.flySeconds);
+  }
   if (state.respawn > 0) return [];
   state.tapped = true;
   if (!weak && has(state, 'glass')) state.combo = 0;
@@ -179,7 +195,7 @@ function strike(state, kind, random) {
 /** Advance time by a small step (a frame, not hours: see collectOffline). */
 export function tick(state, dt, random = Math.random) {
   runHunt(state, dt);
-  if (state.combo > 0) {
+  if (state.combo > 0 && !state.reveal) {
     state.comboTimer -= dt;
     if (state.comboTimer <= 0) state.combo = 0;
   }
@@ -243,6 +259,7 @@ function resetGem(state) {
   state.hp = maxHp(state);
   state.fracture = 0;
   state.respawn = 0;
+  state.reveal = false;
   state.fuse = null;
   state.tapped = false;
 }
@@ -252,6 +269,19 @@ export function goToStage(state, stage, random = Math.random) {
   state.stage = stage;
   arrive(state, random);
   return true;
+}
+
+/**
+ * Where to hunt a gem: the toughest copy the player breaks within a minute, or
+ * else the easiest. Null if they have not reached it.
+ */
+export function huntStage(state, gem) {
+  let best = gem + 1;
+  if (best > state.unlocked) return null;
+  for (let stage = best; stage <= state.unlocked; stage += GEMS.length) {
+    if (stageHp(stage) <= strength(state, stage) * 60) best = stage;
+  }
+  return best;
 }
 
 export const upgradeCost = (upgrade, level) => Math.ceil(upgrade.base * upgrade.growth ** level);
@@ -322,6 +352,11 @@ export function serialize(state, now) {
   return JSON.stringify({ ...state, lastSeen: now });
 }
 
+function readFind(raw, amount) {
+  if (!Number.isInteger(raw?.stage) || raw.stage < 1) return null;
+  return { stage: raw.stage, broken: Math.floor(amount(raw.broken)), date: amount(raw.date, null), seen: raw.seen === true };
+}
+
 /** Rebuild a valid state from a save. Returns null if it is unusable. */
 export function deserialize(text) {
   let raw;
@@ -333,6 +368,10 @@ export function deserialize(text) {
   for (const id of Object.keys(state.wallet)) state.wallet[id] = amount(raw.wallet?.[id]);
   for (const { id, max } of UPGRADES) state.upgrades[id] = Math.min(Math.floor(amount(raw.upgrades?.[id])), max);
   for (const list of ['essence', 'dry']) state[list] = state[list].map((_, i) => Math.floor(amount(raw[list]?.[i])));
+  state.finds = state.finds.map((_, i) => readFind(raw.finds?.[i], amount));
+  state.hiding = state.hiding.map((_, i) => raw.hiding?.[i] === true && !state.finds[i]);
+  state.sinceRoll = amount(raw.sinceRoll);
+  state.sinceFind = amount(raw.sinceFind);
   for (const { id } of RELICS) state.relics[id] = raw.relics?.[id] === true;
   if (Array.isArray(raw.equipped)) {
     state.equipped = RELICS.map((r) => r.id).filter((id) => state.relics[id] && raw.equipped.includes(id)).slice(0, RELIC_SLOTS);
@@ -342,9 +381,11 @@ export function deserialize(text) {
   state.broken = Math.floor(amount(raw.broken));
   state.muted = raw.muted === true;
 
-  const maxHp = stageHp(state.stage);
-  state.hp = Math.min(amount(raw.hp), maxHp) || maxHp;
-  if (state.hp < maxHp) state.fuse = 0; // or reloading would restart a Volatile timer
-  state.fracture = FRACTURES.filter((f) => state.hp <= maxHp * f).length;
+  resetGem(state);
+  if (state.hiding[gemIndex(state.stage)]) return state; // starts again at full health
+  const fullHp = maxHp(state);
+  state.hp = Math.min(amount(raw.hp), fullHp) || fullHp;
+  if (state.hp < fullHp) state.fuse = 0; // or reloading would restart a Volatile timer
+  state.fracture = FRACTURES.filter((f) => state.hp <= fullHp * f).length;
   return state;
 }
