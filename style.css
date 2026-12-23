@@ -47,6 +47,13 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .gem-essence.met { box-shadow: 0 0 0 1px hsl(var(--hue) 75% 65%), 0 0 10px hsl(var(--hue) 85% 55% / .5); }
 .gem-essence.met::after { content: "✓"; }
 .stage-name strong { font: 700 25px/1.15 var(--display); }
+.trait { display: inline-block; padding: 0 8px; border-radius: 99px; background: hsl(var(--hue) 45% 20%); color: hsl(var(--hue) 80% 82%); font-size: 12px; font-weight: 600; line-height: 18px; }
+.stage-name .trait { margin-left: 8px; vertical-align: 4px; }
+.stage-list .trait { margin-left: 8px; }
+.trait-note { max-width: 440px; margin: 5px auto 0; text-align: center; font-size: 13px; color: var(--soft); }
+.trait-note p { width: fit-content; margin: 4px auto 0; padding: 1px 10px; border-radius: 99px; background: rgb(18 26 26 / .82); color: var(--text); font-variant-numeric: tabular-nums; }
+#fuse { height: 5px; border-radius: 3px; background: #0b1111; overflow: hidden; }
+#fuse-fill { display: block; height: 100%; background: hsl(var(--hue) 90% 62%); transform-origin: left; }
 .step { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 24px; line-height: 1; }
 .step:hover:not(:disabled) { border-color: var(--accent); }
 .step:disabled { opacity: .3; cursor: default; }

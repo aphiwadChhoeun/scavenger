@@ -1,10 +1,10 @@
 # Handoff
 
-As of 2026-12-22, version 0.1. For whoever picks this up next, person or agent.
+As of 2026-12-23, version 0.1. For whoever picks this up next, person or agent.
 
 ## Where things stand
 
-The core loop is playable: tapping, weak points, combos, fractures, drones, three currencies, eight upgrades, stages, essence drops, five relics, saving and pay while away.
+The core loop is playable: tapping, weak points, combos, fractures, drones, three currencies, eight upgrades, stages, essence drops, five relics, three gem traits, saving and pay while away.
 
 **Next up:** not decided. GDD section 9 lists proposals, and question 1 in section 12 sets their order. Agree the details with the owner before building.
 
@@ -34,6 +34,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - The weak point's position lives in `scene.js`. The rules are only told whether a tap hit it.
 - All balance numbers are in `config.js`.
 - Relic effects are in `derive()`, `tap()` and `tick()` in `game.js`. `tap()` and `tick()` take an optional `random` function, so tests can control drops.
+- Gem traits are `TRAITS` in `config.js`, named by a gem's `trait`. `game.js` applies them in `strike()`, `tick()` and `dealDamage()`, not in `derive()`, so pay while away ignores them. Hit events carry `scale`, the trait's damage multiplier, which `scene.js` and `audio.js` use to dull weakened hits. The Volatile timer is `state.fuse`; a damaged gem loads with it spent, so reloading cannot restart it.
 - The gem is a set of convex solids built in `gems.js`. `crystal.js` traces light through each one, using its faces as shader inputs. A solid can have at most `MAX_FACES` faces; the tests check this.
 - Drones are drawn as instanced parts in `drones.js`; `scene.js` draws their lasers. At most 12 are shown. After that, each level gives one drone the next of six looks, until level 72. `LOOKS` holds the paint colours, and each part in `createDrones()` says which looks have it. Looks come from the drone level, so nothing extra is saved.
 - Equipped relics circle the gem as artifacts, modelled in `relics.js`. How brightly each burns comes from `power()` in `scene.js`: Storm Chisel brightens as it charges, and Echo Engine dims without a combo. Each relic's `hue` in `config.js` colours its artifact and its card.
@@ -47,6 +48,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - **Balance or a new gem:** edit `config.js`, then run the simulator. A new gem also needs a model: add a function to `MODELS` in `gems.js`, in the same order as `GEMS`.
 - **New upgrade:** add it to `UPGRADES`, then use its level in `derive()` in `game.js`. Its row and save field appear automatically.
 - **New relic:** add it to `RELICS`, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
+- **New trait:** add it to `TRAITS` and name it on a gem in `GEMS`. `tap`, `drone`, or `seconds` with `breakBonus` work without other changes, and its label appears automatically.
 - **New event:** return it from `game.js`, then handle it in `play()` in `scene.js` and `audio.js`.
 - **New saved field:** add it to `newState()` *and* `deserialize()`. Anything `deserialize()` does not copy is lost on reload.
 
@@ -62,9 +64,10 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 35 tests pass: 11 for the core rules, 16 for drops and relics, 5 for the gem models and cracks, and 3 for which look each drone has.
+- 48 tests pass: 11 for the core rules, 16 for drops and relics, 13 for gem traits, 5 for the gem models and cracks, and 3 for which look each drone has.
 - In the desktop app's built-in browser: tapping, breaking, buying, converting, stage changes, reloading, pay while away and a phone-sized layout, with no console errors.
 - Relics, in the same browser: a drop, crafting, full slots, two weak points, lightning, reloading and a phone-sized layout. Hive Core, Echo Engine and the combined balance were checked by tests and simulation only.
+- Gem traits, in the same browser: all three gems, a quick break, a missed timer, the Stages list, reloading and a phone-sized layout.
 - Drawing the 3D scene took about 2 ms per frame, GPU included, on a laptop with integrated AMD graphics at 644 x 768. A break takes 11-19 ms once.
 
 **Not checked:** how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode, the Erase progress button, and pacing with real players. `scene.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.

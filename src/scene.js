@@ -7,7 +7,7 @@
 // plane maps straight to the screen.
 import * as THREE from '../vendor/three/three.module.js';
 import { FRACTURES, RELICS, RELIC_RULES } from './config.js';
-import { derive, gemInfo, stageHp } from './game.js';
+import { derive, gemInfo, gemTrait, stageHp } from './game.js';
 import { formatNumber } from './format.js';
 import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, moveSolid } from './gems.js';
 import { MAX_WEAK, createCracks, crystalMesh, dispose } from './crystal.js';
@@ -26,6 +26,7 @@ const DEBRIS_LIFETIME = 1.5;
 const BEAM_LIFETIME = 0.16; // then the spot it hit cools down
 const BEAM_COOLDOWN = 0.45;
 const BEAM_HUE = 203;
+const RESIST_COLOR = '#93a5a8'; // damage numbers for hits the gem's trait weakened
 const RELIC_HUES = Object.fromEntries(RELICS.map((relic) => [relic.id, relic.hue]));
 const BOLT_LIFETIME = 0.28;
 const DROP_LIFETIME = 1.5;
@@ -403,9 +404,9 @@ export function createScene(canvas, overlay) {
     }
   }
 
-  function label(x, y, text, size, color) {
+  function label(x, y, text, size, color, life = 0.8) {
     if (labels.length >= MAX_LABELS) labels.shift();
-    labels.push({ x: x + rand(-12, 12), y, text, size, color, age: 0 });
+    labels.push({ x: x + rand(-12, 12), y, text, size, color, life, age: 0 });
   }
 
   const ring = (x, y, size, life, ringHue = hue) => rings.push({ x, y, size, life, hue: ringHue, age: 0 });
@@ -420,6 +421,8 @@ export function createScene(canvas, overlay) {
       const hit = frontHit(gem.levels[level], Math.cos(side) * reach, Math.sin(side) * reach);
       if (!hit) continue;
       const beam = { drone: i, spot: new THREE.Vector3(...hit.point), age: 0 };
+      // A mirrored gem throws the beam back out at an angle.
+      if (gemTrait(gemStage)?.drone < 1) beam.bounce = side + rand(0.35, 0.8) * (Math.random() < 0.5 ? -1 : 1);
       beams.push(beam);
       drones.kick(i);
       const p = beamTarget(beam);
@@ -437,6 +440,7 @@ export function createScene(canvas, overlay) {
     matchRelics(state);
     const x = at?.x ?? cx + rand(-0.4, 0.4) * R;
     const y = at?.y ?? cy + rand(-0.4, 0.4) * R;
+    const resisted = event.scale < 1;
     switch (event.type) {
       case 'tap': {
         squash = Math.min(1, squash + (event.weak ? 0.9 : 0.45));
@@ -452,12 +456,12 @@ export function createScene(canvas, overlay) {
           ring(x, y, R * 0.55, 0.35, 45);
           sparks(x, y, 26, R * 3, 45);
           throwShards(x, y, 7, 2.4);
-          label(x, y - 18, formatNumber(event.damage), 30, '#ffd98a');
+          label(x, y - 18, formatNumber(event.damage), resisted ? 24 : 30, resisted ? RESIST_COLOR : '#ffd98a');
           moveWeakPoint(nearestWeakPoint(x, y).index);
         } else {
-          sparks(x, y, 7, R * 1.7);
-          throwShards(x, y, 2, 1.8);
-          label(x, y - 14, formatNumber(event.damage), 19, '#eef3ee');
+          sparks(x, y, resisted ? 4 : 7, R * (resisted ? 0.9 : 1.7));
+          throwShards(x, y, resisted ? 1 : 2, 1.8);
+          label(x, y - 14, formatNumber(event.damage), resisted ? 16 : 19, resisted ? RESIST_COLOR : '#eef3ee');
         }
         break;
       }
@@ -472,7 +476,7 @@ export function createScene(canvas, overlay) {
         ring(to.x, to.y, R * 0.45, 0.35, 45);
         sparks(to.x, to.y, 22, R * 2.6, 45);
         throwShards(to.x, to.y, 5, 2.2);
-        label(to.x, to.y - 18, formatNumber(event.damage), 26, '#ffd98a');
+        label(to.x, to.y - 18, formatNumber(event.damage), resisted ? 21 : 26, resisted ? RESIST_COLOR : '#ffd98a');
         break;
       }
       case 'drone': {
@@ -482,7 +486,7 @@ export function createScene(canvas, overlay) {
         // A quick ripple around the ring reads better than one flash.
         for (let i = 0; i < count; i++) shots.push({ drone: i, wait: (i / count) * 0.2 });
         throwShards(cx + rand(-0.6, 0.6) * R, cy + R * 0.3, 1, 1.5);
-        label(cx + R * 0.5, cy - R * 0.55, formatNumber(event.damage), 15, '#a9c4bf');
+        label(cx + R * 0.5, cy - R * 0.55, formatNumber(event.damage), event.scale > 1 ? 21 : 15, event.scale > 1 ? '#a8e4ff' : resisted ? RESIST_COLOR : '#a9c4bf');
         break;
       }
       case 'fracture':
@@ -501,7 +505,11 @@ export function createScene(canvas, overlay) {
         throwDebris(breakUp(gem.levels[level], calmQuery.matches ? 10 : 20), 2.6);
         ring(cx, cy, R * 2.6, 0.7);
         sparks(cx, cy, 90, R * 5);
-        throwShards(cx, cy, 45, 4);
+        throwShards(cx, cy, event.quick ? 80 : 45, 4);
+        if (event.quick) {
+          ring(cx, cy, R * 1.8, 0.9, 45);
+          label(cx, cy + R * 0.5, `Quick break: +${formatNumber(event.shards)} shards`, 26, '#ffd98a', 1.6);
+        }
         flash = 1;
         shake = 1;
         break;
@@ -591,7 +599,7 @@ export function createScene(canvas, overlay) {
     prune(shards, (p) => p.age < p.life);
     prune(sparksList, (p) => p.age < p.life);
     prune(debris, (d) => d.age < DEBRIS_LIFETIME, (d) => dispose(d.mesh));
-    prune(labels, (l) => l.age < 0.8);
+    prune(labels, (l) => l.age < l.life);
     prune(rings, (r) => r.age < r.life);
     prune(bolts, (b) => b.age < BOLT_LIFETIME);
     prune(drops, (d) => d.age < DROP_LIFETIME);
@@ -736,6 +744,16 @@ export function createScene(canvas, overlay) {
       ctx.strokeStyle = hsl(BEAM_HUE, 95, lightness, alpha * power);
       ctx.stroke();
     }
+    if (beam.bounce !== undefined) {
+      const out = { x: to.x + Math.cos(beam.bounce) * R * 1.3, y: to.y - Math.sin(beam.bounce) * R * 1.3 };
+      const fade = ctx.createLinearGradient(to.x, to.y, out.x, out.y);
+      fade.addColorStop(0, hsl(BEAM_HUE, 95, 85, 0.8 * power));
+      fade.addColorStop(1, hsl(BEAM_HUE, 95, 75, 0));
+      tracePath(ctx, [[to.x, to.y], [out.x, out.y]], false);
+      ctx.lineWidth = Math.max(1, R * 0.012);
+      ctx.strokeStyle = fade;
+      ctx.stroke();
+    }
     ctx.lineCap = 'butt';
   }
 
@@ -804,7 +822,7 @@ export function createScene(canvas, overlay) {
 
     ctx.textAlign = 'center';
     for (const l of labels) {
-      const t = l.age / 0.8;
+      const t = l.age / l.life;
       ctx.globalAlpha = 1 - t ** 3;
       ctx.font = `700 ${l.size}px "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif`;
       const y = l.y - 58 * (1 - (1 - t) ** 2);

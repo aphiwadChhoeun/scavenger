@@ -1,7 +1,7 @@
 // The HTML around the canvas. Rows are built once and then only updated, so
 // buttons never vanish under the player's finger.
 import { CURRENCIES, GEMS, RECIPES, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
-import { canCraft, derive, gemIndex, gemInfo, maxConvert, stageHp, stageYield, upgradeCost } from './game.js';
+import { canCraft, derive, gemIndex, gemInfo, gemTrait, maxConvert, stageHp, stageYield, upgradeCost } from './game.js';
 import { formatNumber } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -181,9 +181,10 @@ export function createUi(actions) {
     for (; listed < state.unlocked; listed++) {
       const stage = listed + 1;
       const gem = gemInfo(stage);
-      const essence = el('em');
+      const trait = gemTrait(stage);
+      const essence = el('span');
       const button = el('button', { type: 'button', onclick: () => actions.goToStage(stage) },
-        el('span', {}, `${stage}. ${gem.name}`, essence),
+        el('span', {}, `${stage}. ${gem.name}`, el('em', {}, essence, ...(trait ? [el('span', { className: 'trait', textContent: trait.name, title: trait.text })] : []))),
         el('small', { textContent: `${formatNumber(stageHp(stage))} health, x${stageYield(stage).toFixed(1)} shards` }));
       button.style.setProperty('--hue', gem.hue);
       $('stage-list').prepend(button);
@@ -195,6 +196,24 @@ export function createUi(actions) {
     });
   }
 
+  /** The gem's trait and, on a Volatile gem, how long is left to earn its bonus. */
+  function updateTrait(state) {
+    const trait = gemTrait(state.stage);
+    $('gem-trait').hidden = $('trait-text').hidden = !trait;
+    $('fuse').hidden = !trait?.seconds;
+    if (!trait) return;
+    setText($('gem-trait'), trait.name);
+    let text = trait.text;
+    if (trait.seconds) {
+      const left = state.fuse ?? trait.seconds;
+      $('fuse-fill').style.transform = `scaleX(${left / trait.seconds})`;
+      if (state.respawn <= 0 && state.fuse !== null) {
+        text = left > 0 ? text.replace(`${trait.seconds} s`, `${Math.ceil(left)} s`) : 'Too slow for the bonus. The next gem gets a new timer.';
+      }
+    }
+    setText($('trait-text'), text);
+  }
+
   /** Cheap enough to run every frame. */
   function updateFast(state) {
     const max = stageHp(state.stage);
@@ -202,6 +221,7 @@ export function createUi(actions) {
     $('health-fill').style.transform = `scaleX(${share})`;
     setText($('health-text'), `${formatNumber(Math.ceil(state.hp))} / ${formatNumber(max)}`);
     for (const id in walletCells) setText(walletCells[id], formatNumber(state.wallet[id]));
+    updateTrait(state);
 
     $('combo').hidden = state.combo === 0;
     if (state.combo > 0) {
@@ -216,6 +236,8 @@ export function createUi(actions) {
     const gem = gemInfo(state.stage);
     setText($('stage-number'), `Stage ${state.stage}`);
     setText($('gem-name'), gem.name);
+    $('gem-trait').parentNode.style.setProperty('--hue', gem.hue);
+    $('fuse').style.setProperty('--hue', gem.hue);
     $('health').style.setProperty('--hue', gem.hue);
     $('health').setAttribute('aria-valuenow', String(Math.round((state.hp / stageHp(state.stage)) * 100)));
     $('prev').disabled = state.stage === 1;

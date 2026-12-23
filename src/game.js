@@ -2,7 +2,7 @@
 // return events describing what happened, which the scene and UI react to.
 import {
   STAGE, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO, BASE_CRIT,
-  OFFLINE, CURRENCIES, RECIPES, UPGRADES, GEMS, DROPS, RELICS, RELIC_RULES, RELIC_SLOTS,
+  OFFLINE, CURRENCIES, RECIPES, UPGRADES, GEMS, TRAITS, DROPS, RELICS, RELIC_RULES, RELIC_SLOTS,
 } from './config.js';
 
 const SAVE_VERSION = 1;
@@ -12,6 +12,9 @@ export const stageYield = (stage) => STAGE.yieldGrowth ** (stage - 1);
 
 /** Which of the ten gems a stage has, and so which essence it drops. */
 export const gemIndex = (stage) => (stage - 1) % GEMS.length;
+
+/** The rules of this gem's trait, or null if it has none. */
+export const gemTrait = (stage) => TRAITS[GEMS[gemIndex(stage)].trait] ?? null;
 
 export function gemInfo(stage) {
   const gem = GEMS[gemIndex(stage)];
@@ -27,6 +30,8 @@ export function newState(now = 0) {
     hp: stageHp(1),
     fracture: 0,
     respawn: 0,
+    fuse: null, // seconds left to break a Volatile gem, or null before its first damage
+    tapped: false, // whether the player has hit this gem
     combo: 0,
     comboTimer: 0,
     droneTimer: 0,
@@ -74,6 +79,8 @@ export function derive(state) {
 
 function dealDamage(state, damage, stats, random) {
   const maxHp = stageHp(state.stage);
+  const trait = gemTrait(state.stage);
+  if (trait?.seconds && state.fuse === null) state.fuse = trait.seconds;
   const dealt = Math.min(damage, state.hp);
   state.hp -= dealt;
   let shards = dealt * stats.shardRate;
@@ -86,13 +93,14 @@ function dealDamage(state, damage, stats, random) {
     if (state.hp > 0) events.push({ type: 'fracture', level: state.fracture, shards: bonus });
   }
   if (state.hp <= 0) {
-    const bonus = maxHp * BREAK_BONUS * stats.shardRate;
+    const quick = state.fuse > 0 && state.tapped;
+    const bonus = maxHp * BREAK_BONUS * stats.shardRate * (quick ? trait.breakBonus : 1);
     shards += bonus;
     state.broken += 1;
     state.respawn = RESPAWN_SECONDS;
     const unlockedNext = state.stage === state.unlocked;
     if (unlockedNext) state.unlocked += 1;
-    events.push({ type: 'break', shards: bonus, unlockedNext });
+    events.push({ type: 'break', shards: bonus, unlockedNext, quick });
     events.push(...dropEssence(state, unlockedNext, random));
   }
   state.wallet.shard += shards;
@@ -116,6 +124,7 @@ function addCombo(state, count) {
 
 export function tap(state, { weak = false, random = Math.random } = {}) {
   if (state.respawn > 0) return [];
+  state.tapped = true;
   if (!weak && has(state, 'glass')) state.combo = 0;
   const events = strike(state, weak ? 'weak' : 'normal', random);
   if (has(state, 'storm')) {
@@ -134,10 +143,11 @@ function strike(state, kind, random) {
   const weak = kind !== 'normal';
   if (weak) addCombo(state, 1);
   const stats = derive(state);
-  const damage = stats.tapDamage * stats.comboBonus * (weak ? stats.crit : 1);
+  const scale = gemTrait(state.stage)?.tap ?? 1;
+  const damage = stats.tapDamage * stats.comboBonus * (weak ? stats.crit : 1) * scale;
   const { shards, events } = dealDamage(state, damage, stats, random);
   const type = kind === 'lightning' ? 'lightning' : 'tap';
-  return [{ type, weak, damage, shards, combo: state.combo }, ...events];
+  return [{ type, weak, damage, scale, shards, combo: state.combo }, ...events];
 }
 
 /** Advance time by a small step (a frame, not hours: see collectOffline). */
@@ -152,6 +162,7 @@ export function tick(state, dt, random = Math.random) {
     resetGem(state);
     return [{ type: 'spawn' }];
   }
+  if (state.fuse > 0) state.fuse = Math.max(0, state.fuse - dt);
   const { droneDamage, droneRate } = derive(state);
   if (!droneDamage || (has(state, 'echo') && state.combo === 0)) return [];
   state.droneTimer += dt * droneRate;
@@ -160,15 +171,18 @@ export function tick(state, dt, random = Math.random) {
   state.droneTimer -= volleys;
   if (has(state, 'hive')) addCombo(state, volleys);
   const stats = derive(state);
-  const damage = stats.droneDamage * volleys;
+  const scale = gemTrait(state.stage)?.drone ?? 1;
+  const damage = stats.droneDamage * volleys * scale;
   const { shards, events } = dealDamage(state, damage, stats, random);
-  return [{ type: 'drone', damage, shards }, ...events];
+  return [{ type: 'drone', damage, scale, shards }, ...events];
 }
 
 function resetGem(state) {
   state.hp = stageHp(state.stage);
   state.fracture = 0;
   state.respawn = 0;
+  state.fuse = null;
+  state.tapped = false;
 }
 
 export function goToStage(state, stage) {
@@ -268,6 +282,7 @@ export function deserialize(text) {
 
   const maxHp = stageHp(state.stage);
   state.hp = Math.min(amount(raw.hp), maxHp) || maxHp;
+  if (state.hp < maxHp) state.fuse = 0; // or reloading would restart a Volatile timer
   state.fracture = FRACTURES.filter((f) => state.hp <= maxHp * f).length;
   return state;
 }

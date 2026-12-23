@@ -50,6 +50,14 @@ export const UPGRADES = [
     text: 'Drones keep working 2 more hours while you are away.' },
 ];
 
+// A trait lasts for the whole gem. `tap` and `drone` multiply damage from each;
+// `seconds` and `breakBonus` reward a quick break. Pay while away ignores them.
+export const TRAITS = {
+  frozen: { name: 'Frozen', tap: 0.35, drone: 2, text: 'Taps deal about a third. Drones deal double.' },
+  mirrored: { name: 'Mirrored', drone: 0.25, text: 'Drones deal a quarter.' },
+  volatile: { name: 'Volatile', seconds: 15, breakBonus: 3, text: 'Tap it and break it within 15 s for triple break bonus.' },
+};
+
 export const GEMS = [
   { name: 'Verdigris Geode', hue: 168 },
   { name: 'Amber Heart', hue: 36 },
@@ -57,10 +65,10 @@ export const GEMS = [
   { name: 'Rust Garnet', hue: 8 },
   { name: 'Moss Peridot', hue: 88 },
   { name: 'Rose Relic', hue: 338 },
-  { name: 'Glacier Core', hue: 190 },
-  { name: 'Brass Idol', hue: 48 },
+  { name: 'Glacier Core', hue: 190, trait: 'frozen' },
+  { name: 'Brass Idol', hue: 48, trait: 'mirrored' },
   { name: 'Violet Engine', hue: 268 },
-  { name: 'Ember Crown', hue: 20 },
+  { name: 'Ember Crown', hue: 20, trait: 'volatile' },
 ];
 
 // Each gem drops its own essence. The guarantee counts breaks of that gem only.

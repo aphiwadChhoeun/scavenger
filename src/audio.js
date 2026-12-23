@@ -54,13 +54,18 @@ export function createAudio() {
       const note = SCALE[step % 5] + 12 * Math.floor(step / 5);
       tone(440 * 2 ** (note / 12), 0.35, 0.5);
       tone(880 * 2 ** (note / 12), 0.2, 0.2, { type: 'sine' });
-      noise(0.08, 0.5, 3500);
+      noise(0.08, 0.5, event.scale < 1 ? 700 : 3500);
+    } else if (event.type === 'tap' && event.scale < 1) {
+      // A dull knock: this gem resists taps.
+      tone(120 + Math.random() * 20, 0.07, 0.35, { slideTo: 80 });
+      noise(0.05, 0.3, 700);
     } else if (event.type === 'tap') {
       tone(190 + Math.random() * 40, 0.09, 0.4, { slideTo: 110 });
       noise(0.05, 0.35, 2200);
     } else if (event.type === 'drone' && ctx.currentTime - lastDrone > 0.3) {
       lastDrone = ctx.currentTime;
-      tone(620, 0.06, 0.05, { type: 'square', slideTo: 300 });
+      if (event.scale < 1) tone(1500, 0.12, 0.06, { type: 'sine', slideTo: 2300 }); // glancing off
+      else tone(620, 0.06, 0.05, { type: 'square', slideTo: 300 });
     } else if (event.type === 'fracture') {
       noise(0.4, 0.9, 900);
       tone(120, 0.4, 0.6, { slideTo: 50 });
@@ -68,6 +73,7 @@ export function createAudio() {
       noise(0.9, 1.2, 1400);
       tone(90, 0.8, 0.8, { slideTo: 30 });
       [0, 4, 7, 12].forEach((n, i) => tone(523 * 2 ** (n / 12), 0.5, 0.3, { delay: 0.12 + i * 0.07 }));
+      if (event.quick) [16, 19, 24].forEach((n, i) => tone(523 * 2 ** (n / 12), 0.5, 0.25, { delay: 0.4 + i * 0.07 }));
     } else if (event.type === 'lightning') {
       noise(0.22, 0.8, 5200);
       tone(1400, 0.18, 0.2, { type: 'sawtooth', slideTo: 180 });

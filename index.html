@@ -19,12 +19,13 @@
       </div>
       <div class="stage">
         <button id="prev" class="step" type="button" aria-label="Previous stage">‹</button>
-        <div class="stage-name"><div class="stage-line"><span id="stage-number"></span><span id="gem-essence" class="gem-essence" role="img"></span></div><strong id="gem-name"></strong></div>
+        <div class="stage-name"><div class="stage-line"><span id="stage-number"></span><span id="gem-essence" class="gem-essence" role="img"></span></div><strong id="gem-name"></strong><span id="gem-trait" class="trait"></span></div>
         <button id="next" class="step" type="button" aria-label="Next stage">›</button>
       </div>
       <div class="health" id="health" role="progressbar" aria-label="Gem health" aria-valuemin="0" aria-valuemax="100">
         <div id="health-fill"></div><span id="health-text"></span>
       </div>
+      <div class="trait-note"><div id="fuse"><i id="fuse-fill"></i></div><p id="trait-text"></p></div>
     </header>
     <div id="combo" class="combo" hidden><strong id="combo-count"></strong><span id="combo-bonus"></span><i id="combo-timer"></i></div>
     <p id="hint" class="hint">Tap the gem. Hit the glowing cracks for big damage.</p>

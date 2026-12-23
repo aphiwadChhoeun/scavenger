@@ -60,6 +60,18 @@ There are 10 gems, which repeat after stage 10 with a "+1" in the name: Verdigri
 
 Old stages are worth revisiting for their essence (section 8), until the relic that uses it is made.
 
+**Gem traits.** Three gems always have a trait, on every lap. It lasts for the whole gem and is meant to make relic choice matter. The other seven have none.
+
+| Gem | Trait | Rule | Suits |
+| --- | --- | --- | --- |
+| Glacier Core | Frozen | Taps and lightning deal 35%, drones deal double | Hive Core, Echo Engine |
+| Brass Idol | Mirrored | Drones deal 25% | Storm Chisel, Glass Hammer |
+| Ember Crown | Volatile | Triple break bonus if tapped and broken within 15 s | The strongest burst |
+
+The Volatile timer starts at the first damage from any source. Traits do not affect combo, essence, fracture bonuses or pay while away. Simulated minutes on stage 17 (Frozen) and 18 (Mirrored): Hive Core with Echo Engine 16 and 32, Storm Chisel with Twin Fault 29 and 22, no relics 24 and 18.
+
+**Known weakness:** once the player outgrows a Volatile gem, a tap or two always earns its bonus. It adds at most 36% to that gem's pay.
+
 ## 6. Currencies (Built)
 
 | Currency | Source | Buys |
@@ -122,10 +134,9 @@ Lightning counts as a weak-point hit but does not move the weak point. Relics do
 
 ## 9. Later layers (Proposed)
 
-1. **Gem traits.** *Frozen* resists taps but not drones; *Volatile* pays more if broken quickly. Makes relic choice matter.
-2. **Prestige.** Reset stages, currencies and upgrades for a permanent currency and skill tree. Relics are kept. Pacing slows sharply around stages 17-20, which is where it should unlock.
-3. **Collection book.** Rare gem variants and set bonuses.
-4. **Boss artifacts.** A timed gem every 10 stages.
+1. **Prestige.** Reset stages, currencies and upgrades for a permanent currency and skill tree. Relics are kept. Pacing slows sharply around stages 17-20, which is where it should unlock.
+2. **Collection book.** Rare gem variants and set bonuses.
+3. **Boss artifacts.** A timed gem every 10 stages.
 
 **Out of scope for now:** multiplayer, leaderboards, daily quests, accounts, cloud saves and purchases.
 
@@ -137,10 +148,12 @@ From `npm run simulate`, which taps 4 times a second, hits the weak point on 30%
 | --- | --- | --- |
 | 1 | 0.2 min | 11 s |
 | 5 | 1.2 min | 24 s |
-| 10 | 3.2 min | 27 s |
+| 10 | 3.7 min | 27 s |
 | 15 | 11 min | 3.5 min |
-| 17 | 26 min | 9 min |
-| 20 | 122 min | 55 min |
+| 17 | 41 min | 24 min |
+| 20 | 138 min | 55 min |
+
+Stage 17 is slow because it is Frozen and this player wears no relics.
 
 Real players will be slower. **No one has playtested this pacing yet.**
 
@@ -157,7 +170,7 @@ Real players will be slower. **No one has playtested this pacing yet.**
 
 ## 12. Open questions
 
-1. **What should a player feel after ten minutes?** Satisfying smashing favours more work on hits and breaks; clever builds favours crafting, traits and prestige. This decides the order of everything after crafting.
+1. **What should a player feel after ten minutes?** Satisfying smashing favours more work on hits and breaks; clever builds favours crafting and prestige. This decides the order of everything after crafting.
 2. Is chasing the weak point still fun after five minutes, or tiring?
 3. Should keyboard players get a way to hit weak points?
 4. Should the game have an ending, or go on forever?
