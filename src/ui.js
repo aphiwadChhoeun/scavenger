@@ -15,6 +15,20 @@ function el(tag, props = {}, ...children) {
 const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const tint = (node, currency) => { node.style.setProperty('--c', CURRENCIES[currency].color); return node; };
 
+const ICONS = {
+  twin: '<path d="M8 3l4 8-4 10-4-10z"/><path d="M16 2l4 9-4 9-4-9z" opacity=".65"/>',
+  storm: '<path d="M14 1L4 13.5h6L8.5 23 20 9.5h-6.5z"/>',
+  hive: '<path d="M12 1.5l4 2.3v4.6l-4 2.3-4-2.3V3.8z"/><path d="M6.8 11l4 2.3v4.6l-4 2.3-4-2.3v-4.6zM17.2 11l4 2.3v4.6l-4 2.3-4-2.3v-4.6z" opacity=".65"/>',
+  glass: '<g transform="rotate(35 12 12)"><path d="M4 3h13l3 3.5-3 3.5H4z"/><path d="M10 11h4v12h-4z" opacity=".65"/></g>',
+  echo: '<circle cx="12" cy="12" r="3.5"/><path fill="none" stroke="currentColor" stroke-width="2" d="M12 5a7 7 0 1 1-7 7M12 1.5A10.5 10.5 0 1 0 22.5 12" opacity=".75"/>',
+};
+
+function relicIcon(relic) {
+  const icon = el('span', { className: 'relic-icon', innerHTML: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[relic.id]}</svg>` });
+  icon.style.setProperty('--relic', relic.hue);
+  return icon;
+}
+
 export function createUi(actions) {
   const walletCells = {};
   for (const [id, { name }] of Object.entries(CURRENCIES)) {
@@ -62,13 +76,23 @@ export function createUi(actions) {
     const button = el('button', { className: 'buy', type: 'button',
       onclick: () => (button.dataset.owned ? actions.toggleRelic(relic.id) : actions.craft(relic.id)) });
     const row = tint(el('div', { className: 'row relic' },
-      el('div', {}, el('h3', { textContent: relic.name }), el('p', { textContent: relic.text })), button, price), 'prism');
+      relicIcon(relic), el('div', {}, el('h3', {}, relic.name, el('span', { className: 'tag', textContent: 'Equipped' })), el('p', { textContent: relic.text })), button, price), 'prism');
+    row.style.setProperty('--relic', relic.hue);
     $('relic-list').append(row);
     return { relic, row, costs, prisms, price, button };
   });
 
+  const sockets = Array.from({ length: RELIC_SLOTS }, () => el('span', { className: 'socket' }));
+  $('relic-sockets').append(...sockets);
+
   function updateRelics(state) {
     const used = state.equipped.length;
+    sockets.forEach((socket, i) => {
+      const id = state.equipped[i] ?? '';
+      if ((socket.dataset.relic ?? '') === id) return; // rebuild only on a change, so the animation plays once
+      socket.dataset.relic = id;
+      socket.replaceChildren(...(id ? [relicIcon(RELICS.find((relic) => relic.id === id))] : []));
+    });
     setText($('relic-slots'), `${used} of ${RELIC_SLOTS} slots in use`);
     for (const { relic, row, costs, prisms, price, button } of relicRows) {
       const owned = state.relics[relic.id];

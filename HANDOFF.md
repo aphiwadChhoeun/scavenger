@@ -36,6 +36,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - Relic effects are in `derive()`, `tap()` and `tick()` in `game.js`. `tap()` and `tick()` take an optional `random` function, so tests can control drops.
 - The gem is a set of convex solids built in `gems.js`. `crystal.js` traces light through each one, using its faces as shader inputs. A solid can have at most `MAX_FACES` faces; the tests check this.
 - Drones are drawn as instanced parts in `drones.js`; `scene.js` draws their lasers. At most 12 are shown. After that, each level gives one drone the next of six looks, until level 72. `LOOKS` holds the paint colours, and each part in `createDrones()` says which looks have it. Looks come from the drone level, so nothing extra is saved.
+- Equipped relics circle the gem as artifacts, modelled in `relics.js`. How brightly each burns comes from `power()` in `scene.js`: Storm Chisel brightens as it charges, and Echo Engine dims without a combo. Each relic's `hue` in `config.js` colours its artifact and its card.
 - Cracks are paths from `growCracks()` in `gems.js`, revealed as health falls. `scene.js` starts each new burst where the player hit; those spots are not saved, so a reload redraws the cracks in their usual places.
 - Two canvases are stacked: `#scene` is three.js and takes the taps, `#effects` is 2D and sits on top.
 - three.js 0.188.0 is copied into `vendor/three`. To update it, replace `three.module.js`, `three.core.js` and `LICENSE` from the npm package.
@@ -44,7 +45,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 - **Balance or a new gem:** edit `config.js`, then run the simulator. A new gem also needs a model: add a function to `MODELS` in `gems.js`, in the same order as `GEMS`.
 - **New upgrade:** add it to `UPGRADES`, then use its level in `derive()` in `game.js`. Its row and save field appear automatically.
-- **New relic:** add it to `RELICS`, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
+- **New relic:** add it to `RELICS`, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
 - **New event:** return it from `game.js`, then handle it in `play()` in `scene.js` and `audio.js`.
 - **New saved field:** add it to `newState()` *and* `deserialize()`. Anything `deserialize()` does not copy is lost on reload.
 

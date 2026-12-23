@@ -13,6 +13,7 @@ A browser clicker about cracking giant gems. Nothing to install and no build ste
 | `src/gems.js` | The shape of each gem, how it cracks and breaks. No browser code |
 | `src/crystal.js` | The crystal and crack shaders |
 | `src/drones.js` | The drone model and how it moves |
+| `src/relics.js` | The artifacts that circle the gem for equipped relics |
 | `src/scene.js` | The 3D scene, plus flat effects: numbers, sparks, weak point |
 | `src/ui.js` | Wallet, tabs and buttons |
 | `src/audio.js` | Synthesized sounds |

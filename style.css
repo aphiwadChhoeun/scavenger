@@ -89,9 +89,34 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 
 .note { margin: 0 0 12px; font-size: 13px; color: var(--soft); }
 #relic-slots { --c: var(--text); margin-bottom: 2px; }
-.relic { border: 1px solid transparent; }
-.relic.equipped { border-color: var(--c); }
-.relic.equipped .buy { background: none; color: var(--c); }
+.sockets { display: flex; justify-content: center; gap: 18px; padding: 12px 0 14px; }
+.socket { display: grid; place-items: center; width: 58px; height: 58px; border: 1px dashed var(--line); border-radius: 50%; background: #131c1c; }
+.socket:not(:empty) { border-style: solid; border-color: transparent; }
+.relic-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; color: hsl(var(--relic) 25% 58%); background: #18211f; }
+.relic-icon svg { width: 24px; height: 24px; }
+.socket .relic-icon, .relic.equipped .relic-icon {
+  color: hsl(var(--relic) 95% 82%);
+  background: radial-gradient(circle, hsl(var(--relic) 75% 42%), hsl(var(--relic) 60% 16%));
+  box-shadow: 0 0 0 1.5px hsl(var(--relic) 85% 68%), 0 0 16px hsl(var(--relic) 90% 60% / .55);
+}
+.socket .relic-icon { width: 56px; height: 56px; animation: seat .5s cubic-bezier(.2, 1.6, .4, 1); }
+.socket .relic-icon svg { width: 30px; height: 30px; filter: drop-shadow(0 0 5px hsl(var(--relic) 95% 65%)); }
+@keyframes seat { from { transform: scale(.2) rotate(-90deg); opacity: 0; } }
+.relic { position: relative; grid-template-columns: auto 1fr auto; overflow: hidden; border: 1px solid transparent; }
+.relic .tag { display: none; color: hsl(var(--relic) 85% 76%); font-weight: 600; }
+.relic.equipped .tag { display: inline; }
+.relic.equipped {
+  border-color: hsl(var(--relic) 75% 62%);
+  background: linear-gradient(100deg, hsl(var(--relic) 55% 24%), var(--row) 75%);
+  box-shadow: 0 0 14px hsl(var(--relic) 85% 55% / .28);
+}
+.relic.equipped::after { /* a glint that crosses the card now and then */
+  content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-100%);
+  background: linear-gradient(105deg, transparent 35%, hsl(var(--relic) 95% 85% / .2) 50%, transparent 65%);
+  animation: glint 5s ease-in-out infinite;
+}
+@keyframes glint { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+.relic.equipped .buy { border-color: hsl(var(--relic) 75% 66%); background: none; color: hsl(var(--relic) 85% 80%); }
 .price { grid-column: 1 / -1; display: grid; gap: 3px; margin: 6px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); list-style: none; font-size: 13px; color: var(--soft); }
 .price li { display: flex; align-items: center; gap: 7px; }
 .price li::before { content: ""; width: 9px; height: 12px; flex: none; background: var(--c); clip-path: polygon(50% 0, 100% 35%, 50% 100%, 0 35%); }
@@ -124,6 +149,6 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .hint { bottom: 8px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .step.ready { animation: none; }
+  .step.ready, .socket .relic-icon, .relic.equipped::after { animation: none; }
   .toast, #health-fill { transition: none; }
 }

@@ -6,12 +6,13 @@
 // units are gem radii, with the gem at the origin, so a point on the z = 0
 // plane maps straight to the screen.
 import * as THREE from '../vendor/three/three.module.js';
-import { FRACTURES } from './config.js';
+import { FRACTURES, RELICS, RELIC_RULES } from './config.js';
 import { derive, gemInfo, stageHp } from './game.js';
 import { formatNumber } from './format.js';
 import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, moveSolid } from './gems.js';
 import { MAX_WEAK, createCracks, crystalMesh, dispose } from './crystal.js';
 import { LOOKS, createDrones } from './drones.js';
+import { createRelics } from './relics.js';
 
 const TAU = Math.PI * 2;
 const CAMERA_DISTANCE = 5.5;
@@ -25,6 +26,7 @@ const DEBRIS_LIFETIME = 1.5;
 const BEAM_LIFETIME = 0.16; // then the spot it hit cools down
 const BEAM_COOLDOWN = 0.45;
 const BEAM_HUE = 203;
+const RELIC_HUES = Object.fromEntries(RELICS.map((relic) => [relic.id, relic.hue]));
 const BOLT_LIFETIME = 0.28;
 const DROP_LIFETIME = 1.5;
 
@@ -125,6 +127,7 @@ export function createScene(canvas, overlay) {
   const backdrop = createBackdrop();
   const dust = createDust();
   const drones = createDrones(renderer, MAX_DRONES);
+  const relics = createRelics();
   const holder = new THREE.Group(); // the gem and its cracks
   const cracks = createCracks();
   holder.add(cracks.group);
@@ -135,7 +138,7 @@ export function createScene(canvas, overlay) {
   );
   shardMesh.frustumCulled = false;
   shardMesh.count = 0;
-  world.add(backdrop, dust, holder, shardMesh, drones.group);
+  world.add(backdrop, dust, holder, shardMesh, drones.group, relics.group);
 
   // Uniforms shared by every solid in the gem.
   const look = {
@@ -442,6 +445,8 @@ export function createScene(canvas, overlay) {
         tilt.vy += ((x - cx) / R) * push;
         if (at) crackAt(x, y, state);
         if (event.weak) {
+          relics.kick('twin');
+          relics.kick('glass');
           shake = Math.max(shake, 0.3);
           flare = 1;
           ring(x, y, R * 0.55, 0.35, 45);
@@ -459,7 +464,9 @@ export function createScene(canvas, overlay) {
       case 'lightning': {
         // It leaves the weak point where it is, so it never spoils the player's aim.
         const to = weakOnScreen(weaks[0]);
-        bolts.push({ path: jagged({ x, y }, to), age: 0 });
+        // It leaps from the Storm Chisel circling the gem.
+        relics.kick('storm');
+        bolts.push({ path: jagged(toScreen(relics.center('storm')), to), age: 0 });
         flare = 1;
         shake = Math.max(shake, 0.25);
         ring(to.x, to.y, R * 0.45, 0.35, 45);
@@ -469,6 +476,8 @@ export function createScene(canvas, overlay) {
         break;
       }
       case 'drone': {
+        relics.kick('hive');
+        relics.kick('echo');
         const count = Math.min(state.upgrades.drone, MAX_DRONES);
         // A quick ripple around the ring reads better than one flash.
         for (let i = 0; i < count; i++) shots.push({ drone: i, wait: (i / count) * 0.2 });
@@ -642,6 +651,19 @@ export function createScene(canvas, overlay) {
       sparks(p.x, p.y, 14, R * 1.6, BEAM_HUE);
     }
 
+    // Storm Chisel brightens as it charges, and Echo Engine sleeps without a combo.
+    const power = (id) => {
+      if (id === 'storm') return Math.min(1, state.taps / (RELIC_RULES.stormTaps - 1));
+      if (id === 'echo') return state.combo > 0 ? 1 : 0;
+      return 0.75;
+    };
+    for (const id of relics.pose(state.equipped, time, power, calmQuery.matches)) {
+      relics.kick(id);
+      const p = toScreen(relics.center(id));
+      ring(p.x, p.y, R * 0.5, 0.6, RELIC_HUES[id]);
+      sparks(p.x, p.y, 24, R * 2, RELIC_HUES[id]);
+    }
+
     const pose = drawWorld.pose ??= new THREE.Object3D();
     shards.forEach((s, i) => {
       pose.position.copy(s.at);
@@ -723,7 +745,7 @@ export function createScene(canvas, overlay) {
     tracePath(ctx, bolt.path, false);
     for (const [line, lightness, alpha] of [[14, 60, 0.18], [6, 72, 0.5], [2.2, 96, 1]]) {
       ctx.lineWidth = line;
-      ctx.strokeStyle = hsl(45, 95, lightness, alpha * power);
+      ctx.strokeStyle = hsl(RELIC_HUES.storm, 95, lightness, alpha * power);
       ctx.stroke();
     }
     ctx.lineJoin = 'miter';
@@ -833,10 +855,12 @@ export function createScene(canvas, overlay) {
   const spare = crystalMesh(gem.levels[0][0], look);
   world.add(spare);
   drones.pose(MAX_DRONES * LOOKS.length, 0, 0, 1.5, false);
+  relics.pose(RELICS.map((relic) => relic.id), 0.1, () => 1, false);
   shardMesh.setColorAt(0, new THREE.Color());
   shardMesh.count = 1;
   renderer.render(world, camera);
   spare.removeFromParent();
+  relics.reset();
 
   return {
     resize, hitTest, play, update, draw,
