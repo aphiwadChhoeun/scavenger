@@ -30,7 +30,7 @@ Use these to accept or reject features. They are working assumptions until the p
 | --- | --- |
 | Seconds | Chase the weak point, keep the combo alive |
 | Minutes | Reach the next fracture, buy upgrades, break the gem |
-| Hours | Push stages, collect what drones mined while away |
+| Hours | Push stages, hunt a missing find, collect what drones mined while away |
 | Days | Craft relics, prestige (Proposed) |
 
 ## 4. Mining (Built)
@@ -132,11 +132,31 @@ Lightning counts as a weak-point hit but does not move the weak point. Relics do
 
 **Known weakness:** essence has no use once its relic is made.
 
+**Collection.** Each gem can hide one rare find: a clearer, smaller stone with a lost object sealed inside. There are ten, kept in a drawer where missing ones show as gem-shaped hollows. They give no damage or income; they are there to be proud of and to hunt.
+
+| Rule | Value |
+| --- | --- |
+| Hunting | Mine any stage of a gem whose find is missing |
+| Average wait | 5 minutes for the first find ever, about 13 for each later one |
+| Guaranteed by | 10 minutes for the first, 30 for each later one |
+| Health of a hiding gem | At least 18 seconds of the player's strength |
+
+Luck depends on time spent mining, not on breaks, so an outgrown stage is no faster a hunt than a new one. The clock stops 60 seconds after the last tap. A hiding gem looks normal until its first crack, which leaks the wrong colour. When it breaks, the stone is revealed for 5 seconds before it flies to the drawer. A hiding find is kept if the player leaves or reloads.
+
+| Gem | Object | Gem | Object |
+| --- | --- | --- | --- |
+| Verdigris Geode | Bell | Rose Relic | Ring |
+| Amber Heart | Moth | Glacier Core | Pocket watch |
+| Drowned Sapphire | Anchor | Brass Idol | Mask |
+| Rust Garnet | Key | Violet Engine | Gear |
+| Moss Peridot | Seedling | Ember Crown | Lantern |
+
+Simulated: finding Moss Peridot's took 13.4 minutes on stage 5 and 12.7 on stage 15, for a player with an hour behind them. Hiding gems take that player about 30 seconds without relics, and 18-41 seconds when watching with Hive Core and Echo Engine. Someone who rarely taps and has no relics needs 1-3 minutes.
+
 ## 9. Later layers (Proposed)
 
 1. **Prestige.** Reset stages, currencies and upgrades for a permanent currency and skill tree. Relics are kept. Pacing slows sharply around stages 17-20, which is where it should unlock.
-2. **Collection book.** Rare gem variants and set bonuses.
-3. **Boss artifacts.** A timed gem every 10 stages.
+2. **Boss artifacts.** A timed gem every 10 stages.
 
 **Out of scope for now:** multiplayer, leaderboards, daily quests, accounts, cloud saves and purchases.
 

@@ -4,7 +4,7 @@ As of 2026-12-23, version 0.1. For whoever picks this up next, person or agent.
 
 ## Where things stand
 
-The core loop is playable: tapping, weak points, combos, fractures, drones, three currencies, eight upgrades, stages, essence drops, five relics, three gem traits, saving and pay while away.
+The core loop is playable: tapping, weak points, combos, fractures, drones, three currencies, eight upgrades, stages, essence drops, five relics, three gem traits, a collection of ten rare finds, saving and pay while away.
 
 **Next up:** not decided. GDD section 9 lists proposals, and question 1 in section 12 sets their order. Agree the details with the owner before building.
 
@@ -40,6 +40,10 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - Equipped relics circle the gem as artifacts, modelled in `relics.js`. How brightly each burns comes from `power()` in `scene.js`: Storm Chisel brightens as it charges, and Echo Engine dims without a combo. Each relic's `hue` in `config.js` colours its artifact and its card.
 - Essence shows in three places: beside the stage number (the current gem), in the Relics tab (all ten) and in the Stages list.
 - Cracks are paths from `growCracks()` in `gems.js`, revealed as health falls. `scene.js` starts each new burst where the player hit; those spots are not saved, so a reload redraws the cracks in their usual places.
+- Rare finds: the numbers are `HUNT` in `config.js`. `arrive()` in `game.js` rolls when a gem appears, using hunting time, and `hiding` marks gems holding a find. Such a gem may have extra health, so use `maxHp(state)`, not `stageHp(state.stage)`, for the current gem. `strength()` sizes it.
+- Breaking one returns a `find` event and sets `state.reveal`. The wait for the next gem, `respawn`, then times the whole reveal in `scene.js`.
+- A stone is `createStone()` in `stone.js`: the gem's solids, drawn by the crystal shader with `OBJECT` defined. The object is a flat drawing from `objects.js` used as a mask. It is bent much less than real light would be, so it can be recognised.
+- `drawer.js` is the collection screen. It has its own small WebGL canvas, copied into each space. If drones free a find while it is open, `main.js` holds those events and stops the game until it closes, so the reveal is never missed.
 - Two canvases are stacked: `#scene` is three.js and takes the taps, `#effects` is 2D and sits on top.
 - three.js 0.188.0 is copied into `vendor/three`. To update it, replace `three.module.js`, `three.core.js` and `LICENSE` from the npm package.
 
@@ -49,6 +53,8 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - **New upgrade:** add it to `UPGRADES`, then use its level in `derive()` in `game.js`. Its row and save field appear automatically.
 - **New relic:** add it to `RELICS`, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
 - **New trait:** add it to `TRAITS` and name it on a gem in `GEMS`. `tap`, `drone`, or `seconds` with `breakBonus` work without other changes, and its label appears automatically.
+- **Another object:** change its drawing in `objects.js`, in the same order as `GEMS`. Then check that someone who has not been told can name it.
+- **See a find now:** open `?debug`, run `scavenger.state.sinceFind = 1e4`, then change to a stage whose find is missing.
 - **New event:** return it from `game.js`, then handle it in `play()` in `scene.js` and `audio.js`.
 - **New saved field:** add it to `newState()` *and* `deserialize()`. Anything `deserialize()` does not copy is lost on reload.
 
@@ -64,10 +70,12 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 48 tests pass: 11 for the core rules, 16 for drops and relics, 13 for gem traits, 5 for the gem models and cracks, and 3 for which look each drone has.
+- 70 tests pass: 11 for the core rules, 16 for drops and relics, 13 for gem traits, 19 for rare finds, 6 for the gem models and cracks, 2 for the objects, and 3 for which look each drone has.
 - In the desktop app's built-in browser: tapping, breaking, buying, converting, stage changes, reloading, pay while away and a phone-sized layout, with no console errors.
 - Relics, in the same browser: a drop, crafting, full slots, two weak points, lightning, reloading and a phone-sized layout. Hive Core, Echo Engine and the combined balance were checked by tests and simulation only.
 - Gem traits, in the same browser: all three gems, a quick break, a missed timer, the Stages list, reloading and a phone-sized layout.
+- Rare finds, in the same browser: the leak, the reveal and skipping it, changing stage midway, forced reduced motion, a find freed behind the open drawer, reloading then, 0 to 10 finds, keyboard use, a phone-sized layout and Erase progress. It ran at 120 frames a second, in the reveal and in the drawer with all ten.
+- A fresh reader shown only a picture named all ten objects, though it called the moth a butterfly first. The mask, lantern, gear and seedling were the least certain.
 - Drawing the 3D scene took about 2 ms per frame, GPU included, on a laptop with integrated AMD graphics at 644 x 768. A break takes 11-19 ms once.
 
-**Not checked:** how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode, the Erase progress button, and pacing with real players. `scene.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.
+**Not checked:** how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode outside the rare finds, and pacing with real players. `scene.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.
