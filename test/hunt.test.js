@@ -138,6 +138,22 @@ test('a tap skips the reveal, but not at once', () => {
   assert.equal(s.respawn, 0.7);
 });
 
+test('steady tapping does not cut the reveal short', () => {
+  const s = hiding();
+  finish(s);
+  for (let i = 0; i < 8; i++) { g.tick(s, 0.5, never); g.tap(s); } // 2 taps a second
+  assert.equal(s.respawn, 1);
+});
+
+test('a tap after a short pause skips the reveal', () => {
+  const s = hiding();
+  finish(s);
+  for (let i = 0; i < 8; i++) { g.tick(s, 0.25, never); g.tap(s); }
+  assert.equal(s.respawn, 3);
+  g.tick(s, 0.75, never); g.tap(s);
+  assert.equal(s.respawn, 0.7);
+});
+
 test('changing stage during a reveal keeps the find', () => {
   const s = hiding();
   finish(s);

@@ -161,8 +161,9 @@ function addCombo(state, count) {
 }
 
 export function tap(state, { weak = false, random = Math.random } = {}) {
+  const paused = state.idle >= HUNT.skipPause; // or else the player is still mining
   state.idle = 0;
-  if (state.reveal && HUNT.revealSeconds - state.respawn >= HUNT.skipAfter) {
+  if (state.reveal && paused && HUNT.revealSeconds - state.respawn >= HUNT.skipAfter) {
     state.respawn = Math.min(state.respawn, HUNT.flySeconds);
   }
   if (state.respawn > 0) return [];

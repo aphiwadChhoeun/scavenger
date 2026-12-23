@@ -82,7 +82,8 @@ export const HUNT = {
   idleSeconds: 60, // the clock stops this long after the last tap
   holdSeconds: 18, // a hiding gem has at least this much health, at the player's strength
   tapsPerSecond: 4, weakShare: 0.3, // the player `strength` assumes
-  revealSeconds: 5, skipAfter: 1.5, flySeconds: 0.7,
+  revealSeconds: 5, flySeconds: 0.7,
+  skipAfter: 1.5, skipPause: 0.75, // a tap skips the reveal after this long, and a pause in tapping
 };
 
 export const RELIC_SLOTS = 3;

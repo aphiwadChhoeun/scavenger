@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GEMS } from '../src/config.js';
+import { MAX_WEAK, weakLights } from '../src/crystal.js';
 import { CRACK_BURSTS, buildGem, breakUp, growCracks, frontHit, centerOf, leakHue, seededRandom, MAX_FACES, CUTS } from '../src/gems.js';
 
 const stages = Array.from({ length: GEMS.length * 2 }, (_, i) => i + 1);
@@ -105,4 +106,8 @@ test('a hiding gem leaks a colour unlike its own, and never amber', () => {
     assert.ok(leak < 25 || leak > 60, `${name} leaks amber`);
     assert.ok(apart >= 60, `${name} leaks its own colour`);
   }
+});
+
+test('weak-point lights start off', () => {
+  assert.deepEqual(weakLights().map((light) => light.w), Array(MAX_WEAK).fill(0));
 });

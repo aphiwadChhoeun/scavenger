@@ -10,7 +10,7 @@ import { FRACTURES, GEMS, HUNT, RELICS, RELIC_RULES } from './config.js';
 import { derive, gemIndex, gemInfo, gemTrait, maxHp } from './game.js';
 import { formatNumber } from './format.js';
 import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, leakHue, moveSolid } from './gems.js';
-import { MAX_WEAK, createCracks, crystalMesh, dispose } from './crystal.js';
+import { createCracks, crystalMesh, dispose, weakLights } from './crystal.js';
 import { LOOKS, createDrones } from './drones.js';
 import { createRelics } from './relics.js';
 import { OBJECTS } from './objects.js';
@@ -44,7 +44,6 @@ function tracePath(ctx, points, close) {
   if (close) ctx.closePath();
 }
 
-const noWeakPoints = () => Array.from({ length: MAX_WEAK }, () => new THREE.Vector4());
 const STONE_SIZE = 0.62; // of the gem it came out of
 const smooth = (t) => t * t * (3 - 2 * t);
 
@@ -152,7 +151,7 @@ export function createScene(canvas, overlay) {
     glow: { value: new THREE.Color() },
     heart: { value: new THREE.Vector3(0, 0, -0.1) },
     heat: { value: 0 },
-    weak: { value: noWeakPoints() },
+    weak: { value: weakLights() },
   };
 
   const shards = [];
@@ -362,7 +361,7 @@ export function createScene(canvas, overlay) {
     const small = {
       ...look,
       tint: { value: look.tint.value.clone().multiply(look.tint.value).multiply(look.tint.value) },
-      weak: { value: noWeakPoints() },
+      weak: { value: weakLights() },
       heart: { value: new THREE.Vector3() },
       heat: { value: 0.2 },
     };

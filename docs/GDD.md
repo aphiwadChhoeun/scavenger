@@ -143,7 +143,7 @@ Lightning counts as a weak-point hit but does not move the weak point. Relics do
 | Guaranteed by | 10 minutes for the first, 30 for each later one |
 | Health of a hiding gem | At least 18 seconds of the player's strength |
 
-Luck depends on time spent mining, not on breaks, so an outgrown stage is no faster a hunt than one the player breaks steadily. A stage at the player's limit is slower, because luck is only tried when a new gem appears: 34 minutes on average in one simulation. The clock stops 60 seconds after the last tap. A hiding gem looks normal until its first crack, which leaks the wrong colour. When it breaks, the stone is revealed for 5 seconds before it flies to the drawer. A hiding find is kept if the player leaves or reloads.
+Luck depends on time spent mining, not on breaks, so an outgrown stage is no faster a hunt than one the player breaks steadily. A stage at the player's limit is slower, because luck is only tried when a new gem appears: 34 minutes on average in one simulation. The clock stops 60 seconds after the last tap. A hiding gem looks normal until its first crack, which leaks the wrong colour. When it breaks, the stone is revealed for 5 seconds before it flies to the drawer. After 1.5 seconds a tap skips the rest, but only after 0.75 seconds without tapping, so steady mining does not cut it short. A hiding find is kept if the player leaves or reloads.
 
 | Gem | Object | Gem | Object |
 | --- | --- | --- | --- |

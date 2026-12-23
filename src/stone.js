@@ -1,7 +1,7 @@
 // A rare find: a clearer copy of a gem with a lost object sealed inside.
 import * as THREE from '../vendor/three/three.module.js';
 import { GEMS } from './config.js';
-import { MAX_WEAK, crystalMesh, dispose } from './crystal.js';
+import { crystalMesh, dispose, weakLights } from './crystal.js';
 import { buildGem } from './gems.js';
 import { OBJECTS } from './objects.js';
 
@@ -29,7 +29,7 @@ export function createStone(gem) {
     glow: { value: new THREE.Color().setHSL(((hue + 12) % 360) / 360, 0.9, 0.5) },
     heart: { value: new THREE.Vector3(0, 0, -0.1) },
     heat: { value: 0.12 },
-    weak: { value: Array.from({ length: MAX_WEAK }, () => new THREE.Vector4(0, 0, 0, 0)) },
+    weak: { value: weakLights() },
   };
   const object = {
     objectMask: { value: maskFor(gem) },

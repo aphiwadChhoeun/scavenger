@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { RECIPES } from './config.js';
 import { SIZES, advance, gaugeLevel, smooth, start } from './conversion.js';
-import { crystalMesh } from './crystal.js';
+import { crystalMesh, weakLights } from './crystal.js';
 import { buildGem } from './gems.js';
 import { NOISE } from './parts.js';
 import { BRIGHT, createBloom } from './bloom.js';
@@ -130,7 +130,7 @@ function createProducts() {
       glow: { value: new THREE.Color().setHSL(hue / 360, 0.95, 0.5) },
       heart: { value: new THREE.Vector3() },
       heat: { value: 0.8 },
-      weak: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+      weak: { value: weakLights() },
     };
     const first = new THREE.Group();
     first.add(...buildGem(stage).levels[0].map((solid) => crystalMesh(solid, look)));

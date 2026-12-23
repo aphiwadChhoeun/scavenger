@@ -74,7 +74,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 79 tests pass: 7 for the timing of conversions, 11 for the core rules, 16 for drops and relics, 13 for gem traits, 21 for rare finds, 6 for the gem models and cracks, 2 for the objects, and 3 for which look each drone has.
+- 82 tests pass: 7 for the timing of conversions, 11 for the core rules, 16 for drops and relics, 13 for gem traits, 23 for rare finds, 7 for the gem models and cracks, 2 for the objects, and 3 for which look each drone has.
 - In the desktop app's built-in browser: tapping, breaking, buying, converting, stage changes, reloading, pay while away and a phone-sized layout, with no console errors.
 - Relics, in the same browser: a drop, crafting, full slots, two weak points, lightning, reloading and a phone-sized layout. Hive Core, Echo Engine and the combined balance were checked by tests and simulation only.
 - Gem traits, in the same browser: all three gems, a quick break, a missed timer, the Stages list, reloading and a phone-sized layout.

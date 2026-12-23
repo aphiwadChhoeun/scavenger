@@ -20,6 +20,9 @@ const GEM_VERTEX = /* glsl */ `
 
 export const MAX_WEAK = 2; // weak points the shader can light
 
+/** Lights for `weak`, all off. A new Vector4 has a `w` of 1, which is fully lit. */
+export const weakLights = () => Array.from({ length: MAX_WEAK }, () => new THREE.Vector4(0, 0, 0, 0));
+
 const GEM_FRAGMENT = /* glsl */ `
   #define BOUNCES 4
   uniform vec4 planes[${MAX_FACES}];
