@@ -166,9 +166,8 @@ function frame(now) {
   last = now;
   if (elapsed >= 60) {
     payOffline(elapsed); // the tab was in the background, where frames stop
-  } else {
-    // Catch up in small steps so a gap cannot skip a respawn.
-    for (let left = elapsed; left > 0 && !unseen; left -= 0.1) handle(game.tick(state, Math.min(left, 0.1)));
+  } else if (!unseen) {
+    game.advance(state, elapsed, handle);
   }
   const dt = Math.min(elapsed, 0.05);
   scene.update(dt, elapsed);

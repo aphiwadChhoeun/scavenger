@@ -192,6 +192,8 @@ function strike(state, kind, random) {
   return [{ type, weak, damage, scale, shards, combo: state.combo }, ...events];
 }
 
+const STEP = 0.1;
+
 /** Advance time by a small step (a frame, not hours: see collectOffline). */
 export function tick(state, dt, random = Math.random) {
   runHunt(state, dt);
@@ -218,6 +220,17 @@ export function tick(state, dt, random = Math.random) {
   const damage = stats.droneDamage * volleys * scale;
   const { shards, events } = dealDamage(state, damage, stats, random);
   return [{ type: 'drone', damage, scale, shards }, ...events];
+}
+
+/**
+ * Catch up in small steps, so a gap cannot skip a respawn. A reveal takes one
+ * step a call and drops the rest, so a hidden tab cannot use it up unseen.
+ */
+export function advance(state, seconds, onEvents, random = Math.random) {
+  for (let left = seconds; left > 0; left -= STEP) {
+    onEvents(tick(state, Math.min(left, STEP), random));
+    if (state.reveal) return;
+  }
 }
 
 const isMissing = (state, gem) => !state.finds[gem] && !state.hiding[gem];

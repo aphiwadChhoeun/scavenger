@@ -137,11 +137,11 @@ Lightning counts as a weak-point hit but does not move the weak point. Relics do
 | Rule | Value |
 | --- | --- |
 | Hunting | Mine any stage of a gem whose find is missing |
-| Average wait | 5 minutes for the first find ever, about 13 for each later one |
+| Average wait | About 4 minutes of mining for the first find ever, 13 for each later one |
 | Guaranteed by | 10 minutes for the first, 30 for each later one |
 | Health of a hiding gem | At least 18 seconds of the player's strength |
 
-Luck depends on time spent mining, not on breaks, so an outgrown stage is no faster a hunt than a new one. The clock stops 60 seconds after the last tap. A hiding gem looks normal until its first crack, which leaks the wrong colour. When it breaks, the stone is revealed for 5 seconds before it flies to the drawer. A hiding find is kept if the player leaves or reloads.
+Luck depends on time spent mining, not on breaks, so an outgrown stage is no faster a hunt than one the player breaks steadily. A stage at the player's limit is slower, because luck is only tried when a new gem appears: 34 minutes on average in one simulation. The clock stops 60 seconds after the last tap. A hiding gem looks normal until its first crack, which leaks the wrong colour. When it breaks, the stone is revealed for 5 seconds before it flies to the drawer. A hiding find is kept if the player leaves or reloads.
 
 | Gem | Object | Gem | Object |
 | --- | --- | --- | --- |
@@ -151,7 +151,7 @@ Luck depends on time spent mining, not on breaks, so an outgrown stage is no fas
 | Rust Garnet | Key | Violet Engine | Gear |
 | Moss Peridot | Seedling | Ember Crown | Lantern |
 
-Simulated: finding Moss Peridot's took 13.4 minutes on stage 5 and 12.7 on stage 15, for a player with an hour behind them. Hiding gems take that player about 30 seconds without relics, and 18-41 seconds when watching with Hive Core and Echo Engine. Someone who rarely taps and has no relics needs 1-3 minutes.
+Simulated: finding Moss Peridot's took 13.4 minutes on stage 5 and 12.7 on stage 15, for a player with an hour behind them. Hiding gems take that player about 30 seconds without relics, 9-10 if they arrive with a full combo, and 23-41 when watching with Hive Core and Echo Engine. Someone with no relics who taps once a second needs 1-2 minutes, and one tap every 5 seconds can take over 10. A hiding Ember Crown can outlast its 15-second Volatile timer, so its bonus is often missed.
 
 ## 9. Later layers (Proposed)
 

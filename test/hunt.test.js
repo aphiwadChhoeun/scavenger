@@ -197,3 +197,28 @@ test('break numbers read as 1st, 2nd, 3rd and 11th', () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 112, 214, 1023].map(formatOrdinal),
     ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '112th', '214th', '1,023rd']);
 });
+
+test('catching up after a gap stops at a reveal, so the player sees it', () => {
+  const s = hunter({ since: 1, total: 1800, upgrades: { drone: 20 } });
+  g.goToStage(s, 1, never);
+  s.hp = 1;                                        // the next volley frees the find
+  const seen = [];
+  const note = (events) => seen.push(...events.map((event) => event.type));
+  g.advance(s, 30, note, never);
+  assert.ok(seen.includes('find'));
+  assert.ok(!seen.includes('spawn'));
+  assert.equal(s.respawn, 5);
+  g.advance(s, 30, note, never);                   // hidden again, mid-reveal
+  assert.ok(s.respawn > 4.8);
+});
+
+test('catching up without a find runs the whole gap', () => {
+  const s = hunter();
+  g.goToStage(s, 10, never);
+  s.respawn = 0.7;
+  s.idle = 0;
+  const seen = [];
+  g.advance(s, 30, (events) => seen.push(...events), never);
+  assert.equal(seen[0].type, 'spawn');
+  assert.ok(Math.abs(s.idle - 30) < 1e-6);
+});
