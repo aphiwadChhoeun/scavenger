@@ -6,13 +6,15 @@
 // units are gem radii, with the gem at the origin, so a point on the z = 0
 // plane maps straight to the screen.
 import * as THREE from '../vendor/three/three.module.js';
-import { FRACTURES, RELICS, RELIC_RULES } from './config.js';
-import { derive, gemInfo, gemTrait, maxHp } from './game.js';
+import { FRACTURES, GEMS, HUNT, RELICS, RELIC_RULES } from './config.js';
+import { derive, gemIndex, gemInfo, gemTrait, maxHp } from './game.js';
 import { formatNumber } from './format.js';
-import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, moveSolid } from './gems.js';
+import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, leakHue, moveSolid } from './gems.js';
 import { MAX_WEAK, createCracks, crystalMesh, dispose } from './crystal.js';
 import { LOOKS, createDrones } from './drones.js';
 import { createRelics } from './relics.js';
+import { OBJECTS } from './objects.js';
+import { createStone } from './stone.js';
 
 const TAU = Math.PI * 2;
 const CAMERA_DISTANCE = 5.5;
@@ -42,6 +44,8 @@ function tracePath(ctx, points, close) {
 }
 
 const noWeakPoints = () => Array.from({ length: MAX_WEAK }, () => new THREE.Vector4());
+const STONE_SIZE = 0.62; // of the gem it came out of
+const smooth = (t) => t * t * (3 - 2 * t);
 
 /** A lightning path between two screen points. */
 function jagged(from, to) {
@@ -163,6 +167,9 @@ export function createScene(canvas, overlay) {
 
   let width = 0, height = 0, cx = 0, cy = 0, R = 1, dpr = 1;
   let wallet = new THREE.Vector3();
+  let book = null; // where finds fly to, on screen
+  let shown = null; // the find being revealed, and its stone
+  let crackHue;
   let gem, hue, gemStage, level;
   let gemMeshes = [];
   let time = 0;
@@ -248,7 +255,6 @@ export function createScene(canvas, overlay) {
     hue = gemInfo(stage).hue;
     look.tint.value.setHSL(hue / 360, 0.8, 0.6);
     look.glow.value.setHSL(((hue + 12) % 360) / 360, 0.9, 0.5);
-    cracks.uniforms.glow.value.setHSL(((hue + 20) % 360) / 360, 0.95, 0.62);
     backdrop.material.uniforms.glow.value.setHSL(hue / 360, 0.6, 0.38);
     dust.material.color.setHSL(hue / 360, 0.35, 0.75);
     clearCracks();
@@ -459,7 +465,7 @@ export function createScene(canvas, overlay) {
           label(x, y - 18, formatNumber(event.damage), resisted ? 24 : 30, resisted ? RESIST_COLOR : '#ffd98a');
           moveWeakPoint(nearestWeakPoint(x, y).index);
         } else {
-          sparks(x, y, resisted ? 4 : 7, R * (resisted ? 0.9 : 1.7));
+          sparks(x, y, resisted ? 4 : 7, R * (resisted ? 0.9 : 1.7), isHiding(state) ? leakHue(hue) : hue);
           throwShards(x, y, resisted ? 1 : 2, 1.8);
           label(x, y - 14, formatNumber(event.damage), resisted ? 16 : 19, resisted ? RESIST_COLOR : '#eef3ee');
         }
@@ -513,7 +519,18 @@ export function createScene(canvas, overlay) {
         flash = 1;
         shake = 1;
         break;
+      case 'leak':
+        ring(cx, cy, R * 1.25, 0.9, leakHue(hue));
+        sparks(cx, cy, 24, R * 2, leakHue(hue));
+        break;
+      case 'find':
+        endReveal();
+        shown = { gem: event.gem, stone: createStone(event.gem) };
+        world.add(shown.stone.group);
+        ring(cx, cy, R * 3.4, 1.4);
+        break;
       case 'essence':
+        if (state.reveal) break; // one treasure at a time
         drops.push({ hue, age: 0 });
         ring(cx, cy, R * 1.2, 0.8);
         break;
@@ -521,6 +538,39 @@ export function createScene(canvas, overlay) {
         arrive();
         break;
     }
+  }
+
+  const isHiding = (state) => state.hiding[gemIndex(state.stage)];
+
+  function endReveal() {
+    shown?.stone.dispose();
+    shown = null;
+  }
+
+  /** How far a reveal has got: seconds so far, brightness, and the flight to the book. */
+  function revealProgress(state) {
+    const seconds = HUNT.revealSeconds - state.respawn;
+    const flight = smooth(clamp(1 - state.respawn / HUNT.flySeconds, 0, 1));
+    return { seconds, flight, light: smooth(clamp((seconds - 0.5) / 0.6, 0, 1)) * (1 - flight) };
+  }
+
+  /** The stone hangs where its shell was, lights up, then flies to the book. */
+  function poseStone(state) {
+    if (!shown) return;
+    if (!state.reveal) { endReveal(); return; }
+    const calm = calmQuery.matches;
+    const { stone } = shown;
+    const { seconds, flight, light } = revealProgress(state);
+    stone.pose(time, calm);
+    stone.light(0.06 + 0.34 * light);
+    if (calm) {
+      stone.fade(clamp(seconds / 0.6, 0, 1) * (1 - flight));
+      stone.group.scale.setScalar(STONE_SIZE);
+      return;
+    }
+    stone.group.scale.setScalar(STONE_SIZE * (1 - 0.88 * flight) * (1 + Math.sin(time * 3) * 0.015));
+    stone.group.position.copy(toWorld(book?.x ?? width - 40, book?.y ?? 40)).multiplyScalar(flight);
+    stone.group.position.y += Math.sin(flight * Math.PI) * 0.25;
   }
 
   function arrive() {
@@ -641,14 +691,23 @@ export function createScene(canvas, overlay) {
       if (showWeak && weaks[i]) light.set(...weaks[i].point, weakStrength(weaks[i]) * 1.3);
       else light.w = 0;
     });
+    // A gem hiding a find leaks another colour, kept dimmer so it does not turn white.
+    const leaking = isHiding(state);
+    const nextHue = leaking ? leakHue(hue) : (hue + 20) % 360;
+    if (nextHue !== crackHue) {
+      crackHue = nextHue;
+      cracks.uniforms.glow.value.setHSL(crackHue / 360, 0.95, leaking ? 0.55 : 0.62);
+    }
+    const heatNow = clamp((damage - 0.45) * 1.3, 0, 0.7) * pulse + flare * 0.15;
     cracks.uniforms.damage.value = damage;
-    cracks.uniforms.heat.value = clamp((damage - 0.45) * 1.3, 0, 0.7) * pulse + flare * 0.15;
-    cracks.uniforms.fresh.value = fresh;
+    cracks.uniforms.heat.value = leaking ? 0.25 + heatNow * 0.6 : heatNow;
+    cracks.uniforms.fresh.value = leaking ? fresh * 0.6 : fresh;
+    poseStone(state);
 
     const back = backdrop.material.uniforms;
     back.center.value.set(cx * dpr, (height - cy) * dpr);
     back.radius.value = R * dpr;
-    back.power.value = 0.16 + flare * 0.12;
+    back.power.value = 0.16 + flare * 0.12 + (shown ? revealProgress(state).light * 0.3 : 0);
     dust.rotation.y = time * 0.02;
     dust.position.y = Math.sin(time * 0.1) * 0.2;
 
@@ -798,6 +857,45 @@ export function createScene(canvas, overlay) {
     ctx.restore();
   }
 
+  /** Soft rays around the stone, starting outside it, and its name below. */
+  function drawReveal(state) {
+    const { seconds, flight, light } = revealProgress(state);
+    const stoneHue = GEMS[shown.gem].hue;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (!calmQuery.matches) ctx.rotate(time * 0.12);
+    const rays = ctx.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 2.2);
+    rays.addColorStop(0, hsl(stoneHue, 80, 75, 0));
+    rays.addColorStop(0.12, hsl(stoneHue, 80, 75, 0.2 * light));
+    rays.addColorStop(1, hsl(stoneHue, 80, 75, 0));
+    ctx.fillStyle = rays;
+    for (let i = 0; i < 14; i++) {
+      ctx.rotate(TAU / 14);
+      const spread = R * (i % 2 ? 0.12 : 0.24);
+      tracePath(ctx, [[0, 0], [R * 2.2, -spread], [R * 2.2, spread]], true);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.globalAlpha = clamp((seconds - 1) / 0.4, 0, 1) * (1 - flight);
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    const lines = [
+      [GEMS[shown.gem].name, `700 ${Math.round(clamp(R * 0.17, 22, 36))}px "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif`, '#ece7d8', R * 0.95],
+      [`${OBJECTS[shown.gem].name}, sealed inside`, `${Math.round(clamp(R * 0.09, 15, 19))}px "Avenir Next", "Segoe UI", Roboto, sans-serif`, hsl(stoneHue, 75, 82), R * 0.95 + clamp(R * 0.14, 20, 30)],
+    ];
+    for (const [text, font, color, y] of lines) {
+      ctx.font = font;
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(12, 18, 18, 0.75)';
+      ctx.strokeText(text, 0, y);
+      ctx.fillStyle = color;
+      ctx.fillText(text, 0, y);
+    }
+    ctx.restore();
+  }
+
   function drawEffects() {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -855,6 +953,7 @@ export function createScene(canvas, overlay) {
     ctx.save();
     ctx.translate(dx, dy);
     if (showWeak) weaks.forEach(drawWeakPoint);
+    if (shown) drawReveal(state);
     drawEffects();
     ctx.restore();
     if (!calm && flash > 0.01) {
@@ -872,16 +971,21 @@ export function createScene(canvas, overlay) {
   // when all of a gem's own solids are thrown away.
   const spare = crystalMesh(gem.levels[0][0], look);
   world.add(spare);
+  const spareStone = createStone(0); // likewise for the first find
+  world.add(spareStone.group);
   drones.pose(MAX_DRONES * LOOKS.length, 0, 0, 1.5, false);
   relics.pose(RELICS.map((relic) => relic.id), 0.1, () => 1, false);
   shardMesh.setColorAt(0, new THREE.Color());
   shardMesh.count = 1;
   renderer.render(world, camera);
   spare.removeFromParent();
+  spareStone.group.removeFromParent();
   relics.reset();
 
   return {
     resize, hitTest, play, update, draw,
+    /** Where finds fly to, in the same coordinates as taps. */
+    setBookPoint(x, y) { book = { x, y }; },
     get weakPoints() { return weaks.map(weakOnScreen); },
     get center() { return { x: cx, y: cy }; },
     get stats() { return { scale: quality.scale, dpr, calls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, programs: renderer.info.programs.length, debris: debris.length }; },

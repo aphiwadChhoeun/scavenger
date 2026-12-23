@@ -36,12 +36,25 @@ function save() {
   }
 }
 
+let news = null; // a message waiting for a reveal to end
+function showNews() {
+  if (!news || state.reveal) return;
+  ui.toast(news);
+  news = null;
+}
+
 function handle(events, at) {
+  const find = events.find((event) => event.type === 'find');
+  if (find) {
+    state.finds[find.gem].date = Date.now();
+    save();
+  }
   for (const event of events) {
     scene.play(event, state, at);
-    audio.play(event);
-    if (event.type === 'break' && event.unlockedNext) ui.toast(`Stage ${state.unlocked} unlocked. You found ${GEMS[game.gemIndex(state.stage)].name} essence.`);
+    if (event.type !== 'essence' || !state.reveal) audio.play(event);
+    if (event.type === 'break' && event.unlockedNext) news = `Stage ${state.unlocked} unlocked. You found ${GEMS[game.gemIndex(state.stage)].name} essence.`;
   }
+  showNews();
 }
 
 const ui = createUi({
@@ -59,7 +72,9 @@ const ui = createUi({
     if (game.toggleRelic(state, id)) changed({ type: 'buy' });
   },
   goToStage(stage, relative = false) {
-    if (game.goToStage(state, relative ? state.stage + stage : stage)) changed();
+    if (!game.goToStage(state, relative ? state.stage + stage : stage)) return;
+    changed();
+    showNews();
   },
   toggleMute() {
     state.muted = !state.muted;
@@ -70,6 +85,7 @@ const ui = createUi({
     if (!window.confirm('Erase all progress and start again? This cannot be undone.')) return;
     state = game.newState(Date.now());
     audio.setMuted(false);
+    news = null;
     ui.clearStages();
     changed();
   },

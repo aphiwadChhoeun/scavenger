@@ -79,6 +79,11 @@ export function createAudio() {
       tone(1400, 0.18, 0.2, { type: 'sawtooth', slideTo: 180 });
     } else if (event.type === 'essence') {
       [12, 16, 19, 24].forEach((n, i) => tone(523 * 2 ** (n / 12), 0.6, 0.2, { type: 'sine', delay: 0.35 + i * 0.09 }));
+    } else if (event.type === 'leak') {
+      tone(110, 0.9, 0.5, { slideTo: 82 }); // something is wrong with this one
+      tone(165, 0.9, 0.2, { type: 'sine', slideTo: 156 });
+    } else if (event.type === 'find') {
+      [0, 7, 12, 16, 19, 24].forEach((n, i) => tone(262 * 2 ** (n / 12), 1.6, 0.26, { type: 'sine', delay: 0.5 + i * 0.13 }));
     } else if (event.type === 'craft') {
       noise(0.15, 0.5, 2600);
       [0, 7, 12, 19].forEach((n, i) => tone(392 * 2 ** (n / 12), 0.5, 0.3, { delay: i * 0.08 }));

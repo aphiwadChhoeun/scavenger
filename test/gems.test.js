@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GEMS } from '../src/config.js';
-import { CRACK_BURSTS, buildGem, breakUp, growCracks, frontHit, centerOf, seededRandom, MAX_FACES, CUTS } from '../src/gems.js';
+import { CRACK_BURSTS, buildGem, breakUp, growCracks, frontHit, centerOf, leakHue, seededRandom, MAX_FACES, CUTS } from '../src/gems.js';
 
 const stages = Array.from({ length: GEMS.length * 2 }, (_, i) => i + 1);
 
@@ -95,5 +95,14 @@ test('cracks start where asked and stop at older cracks', () => {
       if (apart(side(a, b, c), side(a, b, d)) && apart(side(c, d, a), side(c, d, b))) crossings++;
     }));
     assert.ok(crossings <= 2, `stage ${stage} has ${crossings} crossings`);
+  }
+});
+
+test('a hiding gem leaks a colour unlike its own, and never amber', () => {
+  for (const { name, hue } of GEMS) {
+    const leak = leakHue(hue);
+    const apart = Math.abs(((leak - hue + 540) % 360) - 180);
+    assert.ok(leak < 25 || leak > 60, `${name} leaks amber`);
+    assert.ok(apart >= 60, `${name} leaks its own colour`);
   }
 });

@@ -11,6 +11,9 @@ const EPS = 1e-6;
 export const MAX_FACES = 56; // the crystal shader has room for this many
 export const CUTS = 3; // one per fracture
 
+/** The colour that shows in the cracks of a gem hiding a find. Never amber. */
+export const leakHue = (hue) => (hue + 110) % 360;
+
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
