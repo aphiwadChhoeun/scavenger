@@ -3,6 +3,7 @@ import { GEMS, RECIPES } from './config.js';
 import { createScene } from './scene.js';
 import { createAudio } from './audio.js';
 import { createUi } from './ui.js';
+import { createDrawer } from './drawer.js';
 import { formatDuration, formatNumber } from './format.js';
 
 const SAVE_KEY = 'scavenger-save';
@@ -43,11 +44,20 @@ function showNews() {
   news = null;
 }
 
+// A find that breaks free behind the open drawer. The game waits with it, so
+// the player sees the whole reveal on closing the drawer.
+let unseen = null;
+
 function handle(events, at) {
   const find = events.find((event) => event.type === 'find');
   if (find) {
-    state.finds[find.gem].date = Date.now();
+    state.finds[find.gem].date ??= Date.now();
     save();
+    if (drawer.isOpen) {
+      unseen = events;
+      drawer.setWaiting(find.gem);
+      return;
+    }
   }
   for (const event of events) {
     scene.play(event, state, at);
@@ -76,6 +86,11 @@ const ui = createUi({
     changed();
     showNews();
   },
+  openCollection() {
+    drawer.open(state);
+    game.markSeen(state);
+    changed();
+  },
   toggleMute() {
     state.muted = !state.muted;
     audio.setMuted(state.muted);
@@ -86,8 +101,21 @@ const ui = createUi({
     state = game.newState(Date.now());
     audio.setMuted(false);
     news = null;
+    unseen = null;
     ui.clearStages();
     changed();
+  },
+});
+
+const drawer = createDrawer({
+  onHunt(stage) {
+    if (game.goToStage(state, stage)) changed();
+  },
+  onClose() {
+    drawer.setWaiting(null);
+    const events = unseen;
+    unseen = null;
+    if (events) handle(events);
   },
 });
 
@@ -118,6 +146,8 @@ function resize() {
   const box = canvas.getBoundingClientRect();
   const cell = ui.shardCell.getBoundingClientRect();
   scene.resize({ x: cell.left - box.left + 14, y: cell.top - box.top + cell.height / 2 });
+  const button = document.getElementById('collection').getBoundingClientRect();
+  scene.setBookPoint(button.left - box.left + button.width / 2, button.top - box.top + button.height / 2);
 }
 new ResizeObserver(resize).observe(canvas);
 
@@ -130,6 +160,7 @@ function payOffline(seconds) {
 
 let last = performance.now();
 let slowTimer = 0;
+let revealing = false;
 function frame(now) {
   const elapsed = Math.max(0, (now - last) / 1000);
   last = now;
@@ -137,11 +168,14 @@ function frame(now) {
     payOffline(elapsed); // the tab was in the background, where frames stop
   } else {
     // Catch up in small steps so a gap cannot skip a respawn.
-    for (let left = elapsed; left > 0; left -= 0.1) handle(game.tick(state, Math.min(left, 0.1)));
+    for (let left = elapsed; left > 0 && !unseen; left -= 0.1) handle(game.tick(state, Math.min(left, 0.1)));
   }
   const dt = Math.min(elapsed, 0.05);
   scene.update(dt, elapsed);
-  scene.draw(state);
+  if (!drawer.isOpen) scene.draw(state);
+  drawer.update(state, dt);
+  if (revealing && !state.reveal) ui.landFind();
+  revealing = state.reveal;
   ui.updateFast(state);
   slowTimer += dt;
   if (slowTimer > 0.15) {

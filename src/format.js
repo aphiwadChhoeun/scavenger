@@ -20,3 +20,10 @@ export function formatDuration(seconds) {
   if (!hours) return `${minutes} min`;
   return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
 }
+
+/** 1 -> "1st", 12 -> "12th", 1023 -> "1,023rd". */
+export function formatOrdinal(value) {
+  const teen = value % 100 >= 11 && value % 100 <= 13;
+  const ending = teen ? 'th' : ['th', 'st', 'nd', 'rd'][value % 10] ?? 'th';
+  return value.toLocaleString('en') + ending;
+}

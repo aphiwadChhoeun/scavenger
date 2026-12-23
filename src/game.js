@@ -352,6 +352,13 @@ export function serialize(state, now) {
   return JSON.stringify({ ...state, lastSeen: now });
 }
 
+/** Clear the "new" mark on every find. Returns whether there was one. */
+export function markSeen(state) {
+  const fresh = state.finds.filter((find) => find && !find.seen);
+  for (const find of fresh) find.seen = true;
+  return fresh.length > 0;
+}
+
 function readFind(raw, amount) {
   if (!Number.isInteger(raw?.stage) || raw.stage < 1) return null;
   return { stage: raw.stage, broken: Math.floor(amount(raw.broken)), date: amount(raw.date, null), seen: raw.seen === true };

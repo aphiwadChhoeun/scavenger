@@ -173,6 +173,7 @@ export function createUi(actions) {
   $('prev').onclick = () => actions.goToStage(-1, true);
   $('next').onclick = () => actions.goToStage(1, true);
   $('mute').onclick = actions.toggleMute;
+  $('collection').onclick = actions.openCollection;
   $('reset').onclick = actions.reset;
 
   let listed = 0;
@@ -244,6 +245,10 @@ export function createUi(actions) {
     $('next').disabled = state.stage >= state.unlocked;
     $('next').classList.toggle('ready', state.stage < state.unlocked);
     $('hint').hidden = state.broken > 0 || state.combo > 0;
+    // A find being revealed is not in the drawer yet.
+    const finds = state.finds.filter(Boolean);
+    setText($('collection'), `Collection ${finds.length - (state.reveal ? 1 : 0)}/${GEMS.length}`);
+    $('collection').classList.toggle('ready', !state.reveal && finds.some((find) => !find.seen));
     setText($('mute'), state.muted ? 'Sound off' : 'Sound on');
     $('mute').setAttribute('aria-pressed', String(state.muted));
 
@@ -282,5 +287,11 @@ export function createUi(actions) {
     listed = 0;
   }
 
-  return { updateFast, updateSlow, toast, clearStages, shardCell: walletCells.shard };
+  /** The Collection button lights up as a find reaches it. */
+  function landFind() {
+    if (calmQuery.matches) return;
+    $('collection').animate([{ transform: 'scale(1.35)', background: '#ece7d8', color: '#121a1a' }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-out' });
+  }
+
+  return { landFind, updateFast, updateSlow, toast, clearStages, shardCell: walletCells.shard };
 }

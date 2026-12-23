@@ -15,7 +15,10 @@
     <header class="hud">
       <div class="topbar">
         <dl id="wallet" class="wallet"></dl>
-        <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+        <div class="tools">
+          <button id="collection" class="quiet" type="button" aria-haspopup="dialog"></button>
+          <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
+        </div>
       </div>
       <div class="stage">
         <button id="prev" class="step" type="button" aria-label="Previous stage">‹</button>
@@ -55,6 +58,24 @@
       <button id="reset" class="quiet danger" type="button">Erase progress</button>
     </section>
   </aside>
+  <dialog id="drawer" class="drawer" aria-labelledby="drawer-title">
+    <header>
+      <h2 id="drawer-title">Collection</h2>
+      <span id="drawer-count"></span>
+      <button id="drawer-close" class="quiet" type="button">Close</button>
+    </header>
+    <p id="surfaced" class="surfaced" role="status" hidden>Something has surfaced. Close the drawer to see it.</p>
+    <p id="complete" class="plate" hidden></p>
+    <div id="spaces" class="spaces"></div>
+    <div class="details">
+      <canvas id="find-large" aria-hidden="true"></canvas>
+      <div>
+        <h3 id="find-name"></h3>
+        <div id="find-facts"></div>
+        <button id="hunt" class="buy" type="button"></button>
+      </div>
+    </div>
+  </dialog>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

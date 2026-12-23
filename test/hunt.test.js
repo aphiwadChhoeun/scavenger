@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as g from '../src/game.js';
+import { formatOrdinal } from '../src/format.js';
 
 const never = () => 0.999, always = () => 0;
 const found = { stage: 1, broken: 1, date: 0, seen: true };
@@ -180,4 +181,19 @@ test('hunting goes to the toughest copy that breaks within a minute', () => {
   assert.equal(g.huntStage(s, 0), 11);
   s.unlocked = 3;
   assert.equal(g.huntStage(s, 5), null);
+});
+
+test('opening the collection marks every find as seen', () => {
+  const s = g.newState();
+  assert.equal(g.markSeen(s), false);
+  s.finds[2] = { stage: 3, broken: 4, date: 1, seen: false };
+  s.finds[5] = { ...found };
+  assert.equal(g.markSeen(s), true);
+  assert.deepEqual(s.finds.map((f) => f && f.seen), [null, null, true, null, null, true, null, null, null, null]);
+  assert.equal(g.markSeen(s), false);
+});
+
+test('break numbers read as 1st, 2nd, 3rd and 11th', () => {
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 112, 214, 1023].map(formatOrdinal),
+    ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '112th', '214th', '1,023rd']);
 });
