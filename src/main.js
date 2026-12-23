@@ -7,8 +7,17 @@ import { formatDuration, formatNumber } from './format.js';
 
 const SAVE_KEY = 'scavenger-save';
 const canvas = document.getElementById('scene');
-const scene = createScene(canvas);
+const scene = startScene();
 const audio = createAudio();
+
+function startScene() {
+  try {
+    return createScene(canvas, document.getElementById('effects'));
+  } catch (error) {
+    document.getElementById('hint').textContent = 'Scavenger needs WebGL to draw its gems. Turn on hardware acceleration or try another browser.';
+    throw error;
+  }
+}
 
 let state = load() ?? game.newState(Date.now());
 audio.setMuted(state.muted);
@@ -109,7 +118,7 @@ function frame(now) {
     for (let left = elapsed; left > 0; left -= 0.1) handle(game.tick(state, Math.min(left, 0.1)));
   }
   const dt = Math.min(elapsed, 0.05);
-  scene.update(dt);
+  scene.update(dt, elapsed);
   scene.draw(state);
   ui.updateFast(state);
   slowTimer += dt;

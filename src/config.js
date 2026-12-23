@@ -37,7 +37,7 @@ export const UPGRADES = [
   { id: 'rhythm', name: 'Rhythm', currency: 'shard', base: 150, growth: 1.6, max: 25,
     text: '+5 maximum combo, and combos last a little longer.' },
   { id: 'drone', name: 'Drone', currency: 'crystal', base: 3, growth: 1.33, max: Infinity,
-    text: 'Adds a drone that mines for you. Doubles every 10 levels.' },
+    text: 'Adds or upgrades a drone that mines for you. Drone damage doubles every 10 levels.' },
   { id: 'lens', name: 'Fault lens', currency: 'crystal', base: 6, growth: 1.55, max: 30,
     text: '+1x damage when you hit a weak point.' },
   { id: 'overclock', name: 'Overclock', currency: 'crystal', base: 20, growth: 1.8, max: 15,

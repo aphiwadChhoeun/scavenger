@@ -89,6 +89,17 @@ The cost of the next level is base x growth^level.
 
 **Drones** start at one volley per second. While the player is away they earn shards at 50% of their normal rate, for up to 2 hours at first, but do not damage the gem. Absences under 1 minute do not use this rule.
 
+**Drone looks:** each of the first 12 levels adds a drone to the ring. Each level after that gives one drone the next look, so every purchase shows. This is visual only. After level 72 the look stays at Relic.
+
+| Levels | Look | What changes |
+| --- | --- | --- |
+| 1-12 | Salvage | Mismatched painted panels |
+| 13-24 | Plated | Clean armour and fan guards |
+| 25-36 | Twin-barrel | Second barrel and engine |
+| 37-48 | Winged | Swept wings, dark hull |
+| 49-60 | Crystal-core | Glowing blue crystal on its back |
+| 61-72 | Relic | Ivory hull, pale gold trim, halo ring |
+
 ## 8. Special drops and crafting (Planned, next)
 
 Special drops and crafting are part of the original idea. The details here are proposals.
@@ -135,8 +146,8 @@ Real players will be slower. **No one has playtested this pacing yet.**
 
 ## 11. Look, sound and controls (Built)
 
-- **Look:** a dark salvage-yard background, with a faceted gem whose colour sets the mood of each stage. Amber is reserved for weak points, combos and the main action.
-- **Feedback:** more and brighter cracks as health falls; shards fly to the wallet; shake and flash are saved for weak points, fractures and breaks.
+- **Look:** a dark salvage-yard background, with a 3D crystal whose shape and colour set the mood of each stage. Each of the 10 gems has its own model. Amber is reserved for weak points, combos and the main action; drone lasers are cool blue so they never compete with it.
+- **Feedback:** cracks spread from where the player hits, dark at first and glowing as the gem nears breaking; a chunk breaks off at each fracture; shards fly to the wallet; shake and flash are saved for weak points, fractures and breaks.
 - **Sound:** generated in the browser. Weak-point hits climb a musical scale with the combo.
 - **Layout:** the gem is always visible. Workshop, Exchange and Stages are tabs beside it, or below it on phones.
 - **Controls:** mouse, touch, or Space/Enter. Keyboard taps cannot hit weak points.

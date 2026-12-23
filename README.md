@@ -1,6 +1,6 @@
 # Scavenger
 
-A browser clicker about cracking giant gems. No dependencies and no build step.
+A browser clicker about cracking giant gems. Nothing to install and no build step; three.js is included in `vendor/`.
 
     npm start          # then open http://localhost:5180
     npm test           # rules tests
@@ -10,7 +10,10 @@ A browser clicker about cracking giant gems. No dependencies and no build step.
 | --- | --- |
 | `src/config.js` | Every balance number, upgrade, currency and gem |
 | `src/game.js` | The rules. No browser code; actions return events |
-| `src/scene.js` | Canvas drawing: gem, cracks, weak point, drones, particles |
+| `src/gems.js` | The shape of each gem, how it cracks and breaks. No browser code |
+| `src/crystal.js` | The crystal and crack shaders |
+| `src/drones.js` | The drone model and how it moves |
+| `src/scene.js` | The 3D scene, plus flat effects: numbers, sparks, weak point |
 | `src/ui.js` | Wallet, tabs and buttons |
 | `src/audio.js` | Synthesized sounds |
 | `src/main.js` | Input, game loop, saving |

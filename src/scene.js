@@ -1,73 +1,34 @@
 // Draws the gem and everything that flies off it. Holds visual state only;
 // the numbers come from game.js events.
+//
+// Two canvases: three.js draws solid things on `canvas`, and flat effects
+// (numbers, sparks, rings, the weak point) go on `overlay` above it. World
+// units are gem radii, with the gem at the origin, so a point on the z = 0
+// plane maps straight to the screen.
+import * as THREE from '../vendor/three/three.module.js';
 import { FRACTURES } from './config.js';
 import { gemInfo, stageHp } from './game.js';
 import { formatNumber } from './format.js';
+import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, moveSolid } from './gems.js';
+import { createCracks, crystalMesh, dispose } from './crystal.js';
+import { LOOKS, createDrones } from './drones.js';
 
 const TAU = Math.PI * 2;
-const MAX_PARTICLES = 500;
+const CAMERA_DISTANCE = 5.5;
+const MAX_SPARKS = 300;
+const MAX_SHARDS = 240;
+const MAX_DEBRIS = 40;
 const MAX_LABELS = 24;
 const MAX_DRONES = 12;
 const WEAK_LIFETIME = 3.2;
+const DEBRIS_LIFETIME = 1.5;
+const BEAM_LIFETIME = 0.16; // then the spot it hit cools down
+const BEAM_COOLDOWN = 0.45;
+const BEAM_HUE = 203;
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const hsl = (h, s, l, a = 1) => `hsla(${h}, ${s}%, ${l}%, ${a})`;
-
-function seededRandom(seed) {
-  let a = seed * 0x9e3779b9;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Facets and cracks in gem units, where the gem radius is about 1. */
-function buildGem(stage) {
-  const rng = seededRandom(stage);
-  const sides = 8 + Math.floor(rng() * 4);
-  const outer = [];
-  const table = [];
-  for (let i = 0; i < sides; i++) {
-    const a = (i / sides) * TAU - Math.PI / 2 + (rng() - 0.5) * 0.18;
-    const r = 0.9 + rng() * 0.16;
-    outer.push([Math.cos(a) * r * 0.94, Math.sin(a) * r * 1.06]);
-    const ta = a + (rng() - 0.5) * 0.2;
-    const tr = 0.48 + rng() * 0.12;
-    table.push([Math.cos(ta) * tr, Math.sin(ta) * tr - 0.05]);
-  }
-  const heart = [(rng() - 0.5) * 0.2, (rng() - 0.5) * 0.2 - 0.05];
-  const facets = [];
-  const facet = (points, lift) => {
-    const cx = points.reduce((s, p) => s + p[0], 0) / 3;
-    const cy = points.reduce((s, p) => s + p[1], 0) / 3;
-    facets.push({ points, cx, cy, angle: Math.atan2(cy, cx), lift: lift + (rng() - 0.5) * 12 });
-  };
-  for (let i = 0; i < sides; i++) {
-    const j = (i + 1) % sides;
-    facet([outer[i], outer[j], table[i]], -6);
-    facet([table[i], table[j], outer[j]], 2);
-    facet([table[i], table[j], heart], 12);
-  }
-
-  const cracks = [];
-  for (let i = 0; i < 16; i++) {
-    let angle = (i * 0.618 + rng() * 0.1) * TAU;
-    let x = (rng() - 0.5) * 0.35;
-    let y = (rng() - 0.5) * 0.35;
-    const line = [[x, y]];
-    for (let step = 0; step < 6; step++) {
-      angle += (rng() - 0.5) * 1.1;
-      x += Math.cos(angle) * 0.19;
-      y += Math.sin(angle) * 0.19;
-      line.push([x, y]);
-    }
-    cracks.push(line);
-  }
-  return { hue: gemInfo(stage).hue, outer, facets, cracks };
-}
 
 function tracePath(ctx, points, close) {
   ctx.beginPath();
@@ -75,82 +36,331 @@ function tracePath(ctx, points, close) {
   if (close) ctx.closePath();
 }
 
-export function createScene(canvas) {
-  const ctx = canvas.getContext('2d');
+function prune(list, keep, drop) {
+  let n = 0;
+  for (const item of list) {
+    if (keep(item)) list[n++] = item;
+    else drop?.(item);
+  }
+  list.length = n;
+}
+
+function createBackdrop() {
+  const material = new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { center: { value: new THREE.Vector2() }, radius: { value: 1 }, glow: { value: new THREE.Color() }, power: { value: 0 } },
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: /* glsl */ `
+      uniform vec2 center;
+      uniform float radius;
+      uniform vec3 glow;
+      uniform float power;
+      void main() {
+        float d = length(gl_FragCoord.xy - center) / radius;
+        float light = pow(clamp(1.0 - d / 2.5, 0.0, 1.0), 2.0);
+        gl_FragColor = vec4(vec3(0.0061, 0.0103, 0.0103) + glow * light * power, 1.0);
+        #include <colorspace_fragment>
+        // A little noise hides banding in the dark gradient.
+        gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+      }
+    `,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -2;
+  return mesh;
+}
+
+function createDust() {
+  const spots = Array.from({ length: 70 }, () => [rand(-3, 3), rand(-3, 3), rand(-3, 1.5)]).flat();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+  const dust = new THREE.Points(geometry, new THREE.PointsMaterial({ size: 0.018, transparent: true, opacity: 0.35, depthWrite: false }));
+  dust.frustumCulled = false;
+  return dust;
+}
+
+/** A soft round glow, drawn once because making gradients every frame is slow. */
+function createGlow(hue) {
+  const image = document.createElement('canvas');
+  image.width = image.height = 64;
+  const ctx = image.getContext('2d');
+  const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  glow.addColorStop(0, hsl(hue, 100, 92));
+  glow.addColorStop(0.35, hsl(hue, 95, 68, 0.4));
+  glow.addColorStop(1, hsl(hue, 90, 55, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 64, 64);
+  return image;
+}
+
+export function createScene(canvas, overlay) {
+  const ctx = overlay.getContext('2d');
   const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const particles = [];
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const world = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 30);
+  camera.position.z = CAMERA_DISTANCE;
+
+  const key = new THREE.DirectionalLight('#fff4e0', 2.6);
+  key.position.set(-2, 3, 3);
+  world.add(key, new THREE.HemisphereLight('#cfe3e0', '#2a3431', 1.6));
+
+  const backdrop = createBackdrop();
+  const dust = createDust();
+  const drones = createDrones(renderer, MAX_DRONES);
+  const holder = new THREE.Group(); // the gem and its cracks
+  const cracks = createCracks();
+  holder.add(cracks.group);
+  const shardMesh = new THREE.InstancedMesh(
+    new THREE.TetrahedronGeometry(1).scale(0.7, 1.25, 0.5),
+    new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.25, metalness: 0.1 }),
+    MAX_SHARDS,
+  );
+  shardMesh.frustumCulled = false;
+  shardMesh.count = 0;
+  world.add(backdrop, dust, holder, shardMesh, drones.group);
+
+  // Uniforms shared by every solid in the gem.
+  const look = {
+    tint: { value: new THREE.Color() },
+    glow: { value: new THREE.Color() },
+    heart: { value: new THREE.Vector3(0, 0, -0.1) },
+    heat: { value: 0 },
+    weak: { value: new THREE.Vector4(0, 0, 0, 0) },
+  };
+
+  const shards = [];
+  const sparksList = [];
   const labels = [];
   const rings = [];
   const debris = [];
+  const beamGlow = createGlow(BEAM_HUE);
+  const shots = []; // drones about to fire
   const beams = [];
-  const dust = Array.from({ length: 36 }, () => ({ x: Math.random(), y: Math.random(), z: rand(0.3, 1) }));
 
-  let width = 0, height = 0, cx = 0, cy = 0, R = 1;
-  let wallet = { x: 0, y: 0 };
-  let gem = buildGem(1);
-  let gemStage = 1;
+  let width = 0, height = 0, cx = 0, cy = 0, R = 1, dpr = 1;
+  let wallet = new THREE.Vector3();
+  let gem, hue, gemStage, level;
+  let gemMeshes = [];
   let time = 0;
   let squash = 0, shake = 0, flash = 0, flare = 0;
   let intro = 0; // seconds of "gem arrives" animation left
-  let weak = newWeakPoint();
+  let weak;
+  let damage = 0; // what the cracks show; eases towards the real damage
+  let damageGoal = 0;
+  let fresh = 0; // flash on cracks that have just grown
+  let bursts = 0; // crack bursts started so far
+  let origins = []; // where each one started, if the player's hit caused it
+  const tilt = { x: 0, y: 0, vx: 0, vy: 0 }; // a spring, pushed by hits
 
-  function newWeakPoint(from) {
-    let point;
-    do {
-      const a = rand(0, TAU);
-      const r = rand(0.15, 0.68);
-      point = { x: Math.cos(a) * r, y: Math.sin(a) * r, age: 0, spin: rand(0, TAU) };
-    } while (from && Math.hypot(point.x - from.x, point.y - from.y) < 0.4);
-    return point;
+  // ---- Moving between the screen and the world ----
+
+  const toWorld = (x, y, z = 0) => new THREE.Vector3((x - cx) / R, (cy - y) / R, z);
+  const scratch = new THREE.Vector3();
+  function toScreen(point) {
+    scratch.copy(point).project(camera);
+    return { x: (scratch.x + 1) * width / 2, y: (1 - scratch.y) * height / 2 };
   }
+  const weakOnScreen = () => toScreen(new THREE.Vector3(...weak.point).applyMatrix4(holder.matrixWorld));
 
   function resize(walletPoint) {
     const box = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = box.width;
-    height = box.height;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    width = Math.max(1, box.width);
+    height = Math.max(1, box.height);
     cx = width / 2;
     cy = height * 0.56;
-    R = Math.min(width * 0.34, height * 0.29);
-    wallet = walletPoint;
+    R = Math.max(1, Math.min(width * 0.34, height * 0.29));
+    // Make one world unit at the gem's depth exactly R pixels.
+    camera.aspect = width / height;
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / R / 2 / CAMERA_DISTANCE));
+    camera.setViewOffset(width, height, 0, height / 2 - cy, width, height);
+    camera.updateMatrixWorld();
+    wallet = toWorld(walletPoint.x, walletPoint.y);
+    quality.reset();
+    const overlayRatio = Math.min(window.devicePixelRatio || 1, 2);
+    overlay.width = Math.round(width * overlayRatio);
+    overlay.height = Math.round(height * overlayRatio);
+    ctx.setTransform(overlayRatio, 0, 0, overlayRatio, 0, 0);
+  }
+
+  // Lowers the 3D resolution if the device cannot keep up. Browsers also slow
+  // down pages for their own reasons, so a step that does not help is undone.
+  const quality = {
+    scale: 1, frames: 0, seconds: 0, before: 0, done: false,
+    reset() {
+      Object.assign(this, { frames: 0, seconds: 0, before: 0, done: false });
+      this.apply(1);
+    },
+    apply(scale) {
+      this.scale = scale;
+      dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(width, height, false);
+    },
+    measure(dt) {
+      if (document.hidden || this.done) return;
+      this.frames += 1;
+      this.seconds += dt;
+      if (this.seconds < 1.5) return;
+      const fps = this.frames / this.seconds;
+      this.frames = 0;
+      this.seconds = 0;
+      if (this.before && fps < this.before * 1.1) {
+        this.done = true;
+        this.apply(this.scale / 0.75);
+      } else if (fps < 40 && this.scale > 0.5) {
+        this.before = fps;
+        this.apply(this.scale * 0.75);
+      } else {
+        this.before = 0;
+      }
+    },
+  };
+
+  // ---- The gem ----
+
+  function setStage(stage) {
+    gemStage = stage;
+    gem = buildGem(stage);
+    hue = gemInfo(stage).hue;
+    look.tint.value.setHSL(hue / 360, 0.8, 0.6);
+    look.glow.value.setHSL(((hue + 12) % 360) / 360, 0.9, 0.5);
+    cracks.uniforms.glow.value.setHSL(((hue + 20) % 360) / 360, 0.95, 0.62);
+    backdrop.material.uniforms.glow.value.setHSL(hue / 360, 0.6, 0.38);
+    dust.material.color.setHSL(hue / 360, 0.35, 0.75);
+    clearCracks();
+    setLevel(0);
+  }
+
+  const drawCracks = () => cracks.build(gem.levels[level], growCracks(gemStage, origins));
+
+  function clearCracks() {
+    damage = damageGoal = fresh = bursts = 0;
+    origins = [];
+  }
+
+  /** Start the next burst of cracks where the player hit, if it is due. */
+  function crackAt(x, y, state) {
+    const due = Math.min(CRACK_BURSTS, Math.ceil((1 - state.hp / stageHp(state.stage)) * CRACK_BURSTS));
+    fresh = 1;
+    if (due <= bursts) return;
+    bursts = due;
+    const spot = surfaceAt(x, y);
+    if (!spot) return;
+    origins[due - 1] = [spot[0], spot[1]];
+    drawCracks();
+  }
+
+  /** The gem's surface under a screen point, in the gem's own space. */
+  function surfaceAt(x, y) {
+    const inverse = holder.matrixWorld.clone().invert();
+    const eye = camera.position.clone().applyMatrix4(inverse);
+    const ray = toWorld(x, y).applyMatrix4(inverse).sub(eye);
+    let z = 0.5;
+    let hit = null;
+    for (let i = 0; i < 4; i++) { // settles quickly, as the ray is nearly straight
+      const t = (z - eye.z) / ray.z;
+      hit = frontHit(gem.levels[level], eye.x + ray.x * t, eye.y + ray.y * t);
+      if (!hit) return null;
+      z = hit.point[2];
+    }
+    return hit.point;
+  }
+
+  function setLevel(next) {
+    level = next;
+    gemMeshes.forEach(dispose);
+    gemMeshes = gem.levels[level].map((solid) => crystalMesh(solid, look));
+    holder.add(...gemMeshes);
+    drawCracks();
+    // Move the weak point if the surface under it has just gone.
+    const under = weak && frontHit(gem.levels[level], weak.point[0], weak.point[1]);
+    if (!under || Math.abs(under.point[2] - weak.point[2]) > 0.02) weak = newWeakPoint(weak);
+  }
+
+  /** A spot facing the player, with solid gem all around it. */
+  function newWeakPoint(from) {
+    const solids = gem.levels[level];
+    let fallback = null;
+    for (let tries = 0; tries < 80; tries++) {
+      const a = rand(0, TAU);
+      const r = rand(0.12, 0.7);
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      const hit = frontHit(solids, x, y);
+      if (!hit || hit.normal[2] < 0.2) continue;
+      const spot = { point: hit.point, age: 0, spin: rand(0, TAU) };
+      fallback ??= spot;
+      if (from && Math.hypot(x - from.point[0], y - from.point[1]) < 0.4) continue;
+      const around = [[0.09, 0], [-0.09, 0], [0, 0.09], [0, -0.09]].map(([dx, dy]) => frontHit(solids, x + dx, y + dy));
+      if (around.some((h) => !h || h.point[2] - hit.point[2] > 0.12)) continue;
+      return spot;
+    }
+    return fallback ?? { point: [0, 0, 0.5], age: 0, spin: 0 };
   }
 
   const weakRadius = () => Math.max(24, R * 0.15);
-  const toScreen = (p) => ({ x: cx + p.x * R, y: cy + p.y * R });
 
   /** What is under this point: null (missed), or whether it is the weak point. */
   function hitTest(x, y) {
     if (Math.hypot(x - cx, y - cy) > R * 1.08) return null;
-    const w = toScreen(weak);
+    const w = weakOnScreen();
     return { weak: Math.hypot(x - w.x, y - w.y) <= weakRadius() * 1.25 };
   }
 
-  function addParticle(p) {
-    if (particles.length >= MAX_PARTICLES) particles.shift();
-    particles.push({ age: 0, spin: rand(-9, 9), rot: rand(0, TAU), ...p });
-  }
+  // ---- Effects ----
 
-  function sparks(x, y, count, speed, hue = gem.hue) {
+  function sparks(x, y, count, speed, sparkHue = hue) {
     const n = calmQuery.matches ? Math.ceil(count / 4) : count;
     for (let i = 0; i < n; i++) {
+      if (sparksList.length >= MAX_SPARKS) sparksList.shift();
       const a = rand(0, TAU);
       const v = speed * rand(0.25, 1);
-      addParticle({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.6), size: rand(1, 2.4), hue });
+      sparksList.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: rand(0.25, 0.6), size: rand(1, 2.4), hue: sparkHue });
     }
   }
 
   // Shards pop out, fall for a moment, then fly to the wallet.
-  function shards(x, y, count, speed) {
+  function throwShards(x, y, count, speed) {
     const n = calmQuery.matches ? Math.ceil(count / 3) : count;
     for (let i = 0; i < n; i++) {
-      const a = rand(-Math.PI, 0);
+      if (shards.length >= MAX_SHARDS) shards.shift();
+      const a = rand(0, Math.PI);
       const v = speed * rand(0.4, 1);
-      addParticle({
-        kind: 'shard', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-        life: rand(0.9, 1.3), size: rand(4, 9), hue: gem.hue + rand(-14, 14), light: rand(55, 80),
+      shards.push({
+        at: toWorld(x, y, 0.7),
+        v: new THREE.Vector3(Math.cos(a) * v, Math.sin(a) * v, rand(-0.2, 1.4)),
+        turn: new THREE.Euler(rand(0, TAU), rand(0, TAU), 0),
+        spin: [rand(-9, 9), rand(-9, 9)],
+        age: 0, life: rand(0.9, 1.3), size: rand(4, 9) / R,
+        color: new THREE.Color().setHSL((((hue + rand(-14, 14)) % 360) + 360) % 360 / 360, 0.7, rand(0.5, 0.75)),
+      });
+    }
+  }
+
+  function throwDebris(solids, speed) {
+    // Light crosses less crystal in a small piece, so tint it more strongly.
+    const small = {
+      ...look,
+      tint: { value: look.tint.value.clone().multiply(look.tint.value).multiply(look.tint.value) },
+      weak: { value: new THREE.Vector4() },
+      heart: { value: new THREE.Vector3() },
+      heat: { value: 0.2 },
+    };
+    for (const solid of solids) {
+      if (debris.length >= MAX_DEBRIS) dispose(debris.shift().mesh);
+      const c = centerOf(solid);
+      const mesh = crystalMesh(moveSolid(solid, c.map((v) => -v)), small);
+      mesh.position.fromArray(c).applyMatrix4(holder.matrixWorld);
+      mesh.quaternion.copy(holder.quaternion);
+      world.add(mesh);
+      const out = new THREE.Vector3(...c).setZ(Math.max(0, c[2]) * 0.6).normalize();
+      debris.push({
+        mesh, age: 0,
+        v: out.multiplyScalar(speed * rand(0.6, 1.3)).add(new THREE.Vector3(rand(-0.4, 0.4), rand(0.5, 1.4), rand(-0.3, 0.5))),
+        axis: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(),
+        spin: rand(2, 7),
       });
     }
   }
@@ -160,28 +370,28 @@ export function createScene(canvas) {
     labels.push({ x: x + rand(-12, 12), y, text, size, color, age: 0 });
   }
 
-  function dronePosition(i, count) {
-    const a = time * 0.45 + (i / count) * TAU;
-    const wobble = Math.sin(time * 2 + i * 1.7) * 0.04;
-    return { x: cx + Math.cos(a) * R * (1.32 + wobble), y: cy + Math.sin(a) * R * (1.16 + wobble), a };
+  const ring = (x, y, size, life, ringHue = hue) => rings.push({ x, y, size, life, hue: ringHue, age: 0 });
+
+  /** Fire drone `i` at a spot on its side of the gem. */
+  function fire(i) {
+    if (!holder.visible || !drones.ready(i)) return;
+    const from = drones.muzzle(i);
+    const side = Math.atan2(from.y, from.x) + rand(-0.35, 0.35);
+    // Aim well inside, and closer to the middle if there is a gap there.
+    for (let reach = rand(0.5, 0.75); reach > 0.05; reach -= 0.12) {
+      const hit = frontHit(gem.levels[level], Math.cos(side) * reach, Math.sin(side) * reach);
+      if (!hit) continue;
+      const beam = { drone: i, spot: new THREE.Vector3(...hit.point), age: 0 };
+      beams.push(beam);
+      drones.kick(i);
+      const p = beamTarget(beam);
+      sparks(p.x, p.y, 4, R * 1.3, BEAM_HUE);
+      return;
+    }
   }
 
-  function shatter() {
-    for (const f of gem.facets) {
-      const a = f.angle + rand(-0.3, 0.3);
-      const v = R * rand(1.6, 4.2);
-      debris.push({
-        points: f.points.map(([x, y]) => [(x - f.cx) * R, (y - f.cy) * R]),
-        x: cx + f.cx * R, y: cy + f.cy * R, vx: Math.cos(a) * v, vy: Math.sin(a) * v - R,
-        rot: 0, spin: rand(-6, 6), age: 0, light: 45 + f.lift + rand(0, 20), hue: gem.hue,
-      });
-    }
-    rings.push({ age: 0, life: 0.7, size: R * 2.6, x: cx, y: cy, hue: gem.hue });
-    sparks(cx, cy, 90, R * 5);
-    shards(cx, cy, 45, R * 4);
-    flash = 1;
-    shake = 1;
-  }
+  // The spot stays on the gem as it sways.
+  const beamTarget = (beam) => toScreen(beam.spot.clone().applyMatrix4(holder.matrixWorld));
 
   /** React to one game event. `at` is where the player tapped, if they did. */
   function play(event, state, at) {
@@ -189,45 +399,54 @@ export function createScene(canvas) {
     const x = at?.x ?? cx + rand(-0.4, 0.4) * R;
     const y = at?.y ?? cy + rand(-0.4, 0.4) * R;
     switch (event.type) {
-      case 'tap':
+      case 'tap': {
         squash = Math.min(1, squash + (event.weak ? 0.9 : 0.45));
+        const push = (event.weak ? 2.4 : 1.1) * (calmQuery.matches ? 0.3 : 1);
+        tilt.vx += ((y - cy) / R) * push;
+        tilt.vy += ((x - cx) / R) * push;
+        if (at) crackAt(x, y, state);
         if (event.weak) {
           shake = Math.max(shake, 0.3);
           flare = 1;
-          rings.push({ age: 0, life: 0.35, size: R * 0.55, x, y, hue: 45 });
+          ring(x, y, R * 0.55, 0.35, 45);
           sparks(x, y, 26, R * 3, 45);
-          shards(x, y, 7, R * 2.4);
+          throwShards(x, y, 7, 2.4);
           label(x, y - 18, formatNumber(event.damage), 30, '#ffd98a');
           weak = newWeakPoint(weak);
         } else {
           sparks(x, y, 7, R * 1.7);
-          shards(x, y, 2, R * 1.8);
+          throwShards(x, y, 2, 1.8);
           label(x, y - 14, formatNumber(event.damage), 19, '#eef3ee');
         }
         break;
+      }
       case 'drone': {
         const count = Math.min(state.upgrades.drone, MAX_DRONES);
-        for (let i = 0; i < count; i++) {
-          const from = dronePosition(i, count);
-          const tx = cx + Math.cos(from.a) * R * 0.7 + rand(-8, 8);
-          const ty = cy + Math.sin(from.a) * R * 0.7 + rand(-8, 8);
-          beams.push({ x1: from.x, y1: from.y, x2: tx, y2: ty, age: 0 });
-          sparks(tx, ty, 2, R);
-        }
-        shards(cx + rand(-0.6, 0.6) * R, cy + R * 0.3, 1, R * 1.5);
-        label(cx + R * 0.85, cy - R * 0.75, formatNumber(event.damage), 15, '#a9c4bf');
+        // A quick ripple around the ring reads better than one flash.
+        for (let i = 0; i < count; i++) shots.push({ drone: i, wait: (i / count) * 0.2 });
+        throwShards(cx + rand(-0.6, 0.6) * R, cy + R * 0.3, 1, 1.5);
+        label(cx + R * 0.5, cy - R * 0.55, formatNumber(event.damage), 15, '#a9c4bf');
         break;
       }
       case 'fracture':
-        rings.push({ age: 0, life: 0.5, size: R * 1.7, x: cx, y: cy, hue: gem.hue });
+        if (event.level > level) {
+          for (let i = level; i < event.level; i++) throwDebris(gem.chunks[i], 1.6);
+          setLevel(event.level);
+        }
+        ring(cx, cy, R * 1.7, 0.5);
         sparks(cx, cy, 40, R * 4);
-        shards(cx, cy, 18, R * 3.2);
+        throwShards(cx, cy, 18, 3.2);
         flash = Math.max(flash, 0.4);
         shake = Math.max(shake, 0.6);
         flare = 1;
         break;
       case 'break':
-        shatter();
+        throwDebris(breakUp(gem.levels[level], calmQuery.matches ? 10 : 20), 2.6);
+        ring(cx, cy, R * 2.6, 0.7);
+        sparks(cx, cy, 90, R * 5);
+        throwShards(cx, cy, 45, 4);
+        flash = 1;
+        shake = 1;
         break;
       case 'spawn':
         arrive();
@@ -237,200 +456,207 @@ export function createScene(canvas) {
 
   function arrive() {
     intro = 0.45;
+    tilt.x = tilt.y = tilt.vx = tilt.vy = 0;
+    clearCracks();
+    setLevel(0);
     weak = newWeakPoint();
   }
 
-  function update(dt) {
+  function matchStage(stage) {
+    if (stage === gemStage) return;
+    setStage(stage);
+    weak = newWeakPoint();
+    intro = 0.45;
+    tilt.x = tilt.y = tilt.vx = tilt.vy = 0;
+  }
+
+  function update(dt, elapsed = dt) {
     time += dt;
+    quality.measure(elapsed);
     squash *= Math.exp(-dt * 13);
     shake *= Math.exp(-dt * 7);
     flash *= Math.exp(-dt * 6);
     flare *= Math.exp(-dt * 4);
+    fresh *= Math.exp(-dt * 2.2);
+    damage += (damageGoal - damage) * (1 - Math.exp(-dt * 9));
     intro = Math.max(0, intro - dt);
     weak.age += dt;
     if (weak.age > WEAK_LIFETIME) weak = newWeakPoint(weak);
 
-    for (const p of particles) {
-      p.age += dt;
-      p.rot += p.spin * dt;
-      const homing = p.kind === 'shard' && p.age > p.life * 0.5;
-      if (homing) {
-        const pull = 1 - Math.exp(-dt * (4 + 22 * (p.age / p.life - 0.5)));
-        p.x += (wallet.x - p.x) * pull;
-        p.y += (wallet.y - p.y) * pull;
+    for (const [angle, speed] of [['x', 'vx'], ['y', 'vy']]) {
+      tilt[speed] += (-90 * tilt[angle] - 9 * tilt[speed]) * dt;
+      tilt[angle] = clamp(tilt[angle] + tilt[speed] * dt, -0.3, 0.3);
+    }
+    poseGem();
+
+    for (const s of shards) {
+      s.age += dt;
+      s.turn.x += s.spin[0] * dt;
+      s.turn.y += s.spin[1] * dt;
+      if (s.age > s.life * 0.5) {
+        s.at.lerp(wallet, 1 - Math.exp(-dt * (4 + 22 * (s.age / s.life - 0.5))));
       } else {
-        p.vy += (p.kind === 'shard' ? 900 : 350) * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
+        s.v.y -= 4.5 * dt;
+        s.at.addScaledVector(s.v, dt);
       }
+    }
+    for (const s of sparksList) {
+      s.age += dt;
+      s.vy += 350 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
     }
     for (const d of debris) {
       d.age += dt;
-      d.vy += 1100 * dt;
-      d.x += d.vx * dt;
-      d.y += d.vy * dt;
-      d.rot += d.spin * dt;
+      d.v.y -= 5.5 * dt;
+      d.mesh.position.addScaledVector(d.v, dt);
+      d.mesh.rotateOnWorldAxis(d.axis, d.spin * dt);
+      d.mesh.scale.setScalar(clamp((DEBRIS_LIFETIME - d.age) / 0.5, 0.01, 1));
     }
+    for (const shot of shots) {
+      shot.wait -= dt;
+      if (shot.wait <= 0) fire(shot.drone);
+    }
+    prune(shots, (s) => s.wait > 0);
     for (const list of [labels, rings, beams]) for (const item of list) item.age += dt;
-    prune(particles, (p) => p.age < p.life);
-    prune(debris, (d) => d.age < 1.4);
+    prune(shards, (p) => p.age < p.life);
+    prune(sparksList, (p) => p.age < p.life);
+    prune(debris, (d) => d.age < DEBRIS_LIFETIME, (d) => dispose(d.mesh));
     prune(labels, (l) => l.age < 0.8);
     prune(rings, (r) => r.age < r.life);
-    prune(beams, (b) => b.age < 0.14);
+    prune(beams, (b) => b.age < BEAM_LIFETIME + BEAM_COOLDOWN);
   }
 
-  function prune(list, keep) {
-    let n = 0;
-    for (const item of list) if (keep(item)) list[n++] = item;
-    list.length = n;
-  }
-
-  function drawBackdrop() {
-    ctx.clearRect(0, 0, width, height);
-    const glow = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 2.4);
-    glow.addColorStop(0, hsl(gem.hue, 60, 45, 0.3 + flare * 0.15));
-    glow.addColorStop(1, hsl(gem.hue, 60, 30, 0));
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = hsl(gem.hue, 35, 75, 0.28);
-    for (const d of dust) {
-      const y = (((d.y - time * 0.012 * d.z) % 1) + 1) % 1;
-      const x = d.x + Math.sin(time * 0.3 + d.y * 9) * 0.01;
-      ctx.fillRect(x * width, y * height, d.z * 2, d.z * 2);
-    }
-  }
-
-  function drawGem(state) {
-    const damage = 1 - state.hp / stageHp(state.stage);
+  function poseGem() {
+    const sway = calmQuery.matches ? 0.3 : 1;
     const progress = 1 - intro / 0.45;
     const pop = intro > 0 ? 1 + 2.7 * (progress - 1) ** 3 + 1.7 * (progress - 1) ** 2 : 1;
-    const breathe = 1 + Math.sin(time * 1.6) * 0.008;
-    const scale = Math.max(0.01, R * pop * breathe);
+    const scale = Math.max(0.01, pop * (1 + Math.sin(time * 1.6) * 0.008));
+    holder.rotation.set(
+      0.1 + Math.sin(time * 0.37) * 0.09 * sway + tilt.x,
+      Math.sin(time * 0.5) * 0.3 * sway + tilt.y,
+      Math.sin(time * 0.7) * 0.02 * sway,
+    );
+    holder.scale.set(scale * (1 + squash * 0.045), scale * (1 - squash * 0.06), scale);
+    holder.updateMatrixWorld();
+  }
 
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(Math.sin(time * 0.7) * 0.02);
-    ctx.scale(scale * (1 + squash * 0.045), scale * (1 - squash * 0.06));
+  // ---- Drawing ----
 
-    const light = time * 0.35;
-    ctx.lineWidth = 0.008;
-    ctx.lineJoin = 'round';
-    for (const f of gem.facets) {
-      const facing = Math.cos(f.angle - light + Math.PI) * 9 + Math.cos(f.angle + 2.2) * 15;
-      const l = clamp(43 + f.lift + facing + squash * 7 + flare * 8, 12, 90);
-      tracePath(ctx, f.points, true);
-      ctx.fillStyle = hsl(gem.hue + f.lift * 0.6, 58, l);
-      ctx.fill();
-      ctx.strokeStyle = hsl(gem.hue, 70, l + 12, 0.55);
-      ctx.stroke();
-    }
+  const weakStrength = () => clamp(weak.age / 0.18, 0, 1) * clamp((WEAK_LIFETIME - weak.age) / 0.4, 0, 1);
 
-    // Cracks: clipped to the gem, more of them and brighter as it weakens.
-    ctx.save();
-    tracePath(ctx, gem.outer, true);
-    ctx.clip();
-    const visible = damage * gem.cracks.length;
+  function drawWorld(state, showWeak) {
     const heat = state.fracture / FRACTURES.length;
     const pulse = 0.75 + Math.sin(time * (3 + heat * 5)) * 0.25;
-    gem.cracks.forEach((line, i) => {
-      const growth = clamp(visible - i, 0, 1);
-      if (!growth) return;
-      const points = line.slice(0, 1 + Math.ceil(growth * (line.length - 1)));
-      tracePath(ctx, points, false);
-      ctx.strokeStyle = hsl(gem.hue, 60, 8, 0.75);
-      ctx.lineWidth = 0.035;
-      ctx.stroke();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = hsl(gem.hue + 20, 95, 72, (0.25 + heat * 0.7) * pulse);
-      ctx.lineWidth = 0.014 + heat * 0.012;
-      ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
-    });
-    ctx.restore();
+    const real = 1 - state.hp / stageHp(state.stage);
+    if (real === 0 && bursts > 0) { // progress was erased
+      clearCracks();
+      drawCracks();
+    }
+    if (bursts === 0 && real > 0) damage = real; // a loaded game starts cracked
+    damageGoal = real;
+    bursts = Math.max(bursts, Math.ceil(real * CRACK_BURSTS));
+    holder.visible = state.respawn <= 0;
+    look.heat.value = 0.22 + damage * 0.5 * pulse + flare * 0.5 + squash * 0.15;
+    look.weak.value.set(...weak.point, showWeak ? weakStrength() * 1.3 : 0);
+    cracks.uniforms.damage.value = damage;
+    cracks.uniforms.heat.value = clamp((damage - 0.45) * 1.3, 0, 0.7) * pulse + flare * 0.15;
+    cracks.uniforms.fresh.value = fresh;
 
-    tracePath(ctx, gem.outer, true);
-    ctx.strokeStyle = hsl(gem.hue, 80, 82, 0.75);
-    ctx.lineWidth = 0.014;
-    ctx.stroke();
-    ctx.restore();
+    const back = backdrop.material.uniforms;
+    back.center.value.set(cx * dpr, (height - cy) * dpr);
+    back.radius.value = R * dpr;
+    back.power.value = 0.16 + flare * 0.12;
+    dust.rotation.y = time * 0.02;
+    dust.position.y = Math.sin(time * 0.1) * 0.2;
+
+    const upgraded = drones.pose(state.upgrades.drone, time, clamp(state.droneTimer, 0, 1), cx / R, calmQuery.matches);
+    for (const i of upgraded) {
+      const p = toScreen(drones.center(i));
+      ring(p.x, p.y, R * 0.35, 0.5, BEAM_HUE);
+      sparks(p.x, p.y, 14, R * 1.6, BEAM_HUE);
+    }
+
+    const pose = drawWorld.pose ??= new THREE.Object3D();
+    shards.forEach((s, i) => {
+      pose.position.copy(s.at);
+      pose.rotation.copy(s.turn);
+      pose.scale.setScalar(s.size * (s.age > s.life * 0.8 ? 0.7 : 1));
+      pose.updateMatrix();
+      shardMesh.setMatrixAt(i, pose.matrix);
+      shardMesh.setColorAt(i, s.color);
+    });
+    shardMesh.count = shards.length;
+    shardMesh.instanceMatrix.needsUpdate = true;
+    if (shardMesh.instanceColor) shardMesh.instanceColor.needsUpdate = true;
+    renderer.render(world, camera);
   }
 
   function drawWeakPoint() {
-    const { x, y } = toScreen(weak);
-    const appear = clamp(weak.age / 0.18, 0, 1) * clamp((WEAK_LIFETIME - weak.age) / 0.4, 0, 1);
+    const { x, y } = weakOnScreen();
     const r = weakRadius();
     ctx.save();
     ctx.translate(x, y);
-    ctx.globalAlpha = appear;
+    ctx.globalAlpha = weakStrength();
     ctx.globalCompositeOperation = 'lighter';
-    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.5);
-    glow.addColorStop(0, 'rgba(255, 236, 180, 0.95)');
-    glow.addColorStop(0.3, 'rgba(255, 190, 90, 0.5)');
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.4);
+    glow.addColorStop(0, 'rgba(255, 236, 180, 0.9)');
+    glow.addColorStop(0.3, 'rgba(255, 190, 90, 0.42)');
     glow.addColorStop(1, 'rgba(255, 160, 60, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(-r * 1.5, -r * 1.5, r * 3, r * 3);
     ctx.globalCompositeOperation = 'source-over';
 
+    ctx.save();
     ctx.rotate(weak.spin);
     tracePath(ctx, [[-r * 0.7, -r * 0.1], [-r * 0.2, r * 0.14], [r * 0.08, -r * 0.2], [r * 0.7, r * 0.12]], false);
     ctx.strokeStyle = '#fffbe9';
     ctx.lineWidth = 3;
     ctx.stroke();
+    ctx.restore();
 
-    // The ring closes in to show how long the weak point will last.
+    // The ring runs down to show how long the weak point will last. A dark
+    // line behind it keeps it readable on pale gems.
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, TAU * (1 - weak.age / WEAK_LIFETIME));
-    ctx.strokeStyle = 'rgba(255, 226, 160, 0.9)';
-    ctx.lineWidth = 2;
+    ctx.arc(0, 0, r, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - weak.age / WEAK_LIFETIME));
+    ctx.strokeStyle = 'rgba(30, 18, 4, 0.55)';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 226, 160, 0.95)';
+    ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.restore();
   }
 
-  function drawDrones(state) {
-    const count = Math.min(state.upgrades.drone, MAX_DRONES);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const b of beams) {
-      ctx.globalAlpha = 1 - b.age / 0.14;
-      tracePath(ctx, [[b.x1, b.y1], [b.x2, b.y2]], false);
-      ctx.strokeStyle = '#ffb867';
-      ctx.lineWidth = 2;
+  function drawBeam(beam) {
+    const to = beamTarget(beam);
+    const heat = 1 - beam.age / (BEAM_LIFETIME + BEAM_COOLDOWN);
+    const spot = (radius, strength) => {
+      ctx.globalAlpha = strength;
+      ctx.drawImage(beamGlow, to.x - radius, to.y - radius, radius * 2, radius * 2);
+      ctx.globalAlpha = 1;
+    };
+    spot(R * 0.055, heat * heat * 0.9);
+    if (beam.age >= BEAM_LIFETIME) return;
+
+    const from = toScreen(drones.muzzle(beam.drone));
+    const power = 1 - (beam.age / BEAM_LIFETIME) ** 2;
+    spot(R * 0.13, power * 0.7);
+    ctx.lineCap = 'round';
+    tracePath(ctx, [[from.x, from.y], [to.x, to.y]], false);
+    for (const [line, lightness, alpha] of [[R * 0.045, 60, 0.16], [R * 0.02, 70, 0.4], [R * 0.0075, 96, 1]]) {
+      ctx.lineWidth = Math.max(1, line * (0.5 + power * 0.5));
+      ctx.strokeStyle = hsl(BEAM_HUE, 95, lightness, alpha * power);
       ctx.stroke();
     }
-    ctx.restore();
-    for (let i = 0; i < count; i++) {
-      const d = dronePosition(i, count);
-      ctx.save();
-      ctx.translate(d.x, d.y);
-      ctx.rotate(d.a + Math.PI);
-      tracePath(ctx, [[10, 0], [-3, -7], [-8, -4], [-8, 4], [-3, 7]], true);
-      ctx.fillStyle = '#c9b48f';
-      ctx.fill();
-      ctx.fillStyle = '#2a2520';
-      ctx.fillRect(-6, -2, 5, 4);
-      ctx.fillStyle = '#ffb867';
-      ctx.fillRect(4, -1.5, 4, 3);
-      ctx.restore();
-    }
+    ctx.lineCap = 'butt';
   }
 
   function drawEffects() {
-    for (const d of debris) {
-      ctx.save();
-      ctx.globalAlpha = clamp((1.4 - d.age) / 0.6, 0, 1);
-      ctx.translate(d.x, d.y);
-      ctx.rotate(d.rot);
-      tracePath(ctx, d.points, true);
-      ctx.fillStyle = hsl(d.hue, 58, d.light);
-      ctx.fill();
-      ctx.strokeStyle = hsl(d.hue, 80, 82, 0.7);
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.restore();
-    }
-
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    if (holder.visible) beams.forEach(drawBeam);
+    ctx.globalAlpha = 1;
     for (const r of rings) {
       const t = r.age / r.life;
       ctx.beginPath();
@@ -439,27 +665,13 @@ export function createScene(canvas) {
       ctx.lineWidth = 1 + 8 * (1 - t);
       ctx.stroke();
     }
-    for (const p of particles) {
-      if (p.kind !== 'spark') continue;
-      const fade = 1 - p.age / p.life;
+    for (const p of sparksList) {
       tracePath(ctx, [[p.x, p.y], [p.x - p.vx * 0.025, p.y - p.vy * 0.025]], false);
-      ctx.strokeStyle = hsl(p.hue, 90, 72, fade);
+      ctx.strokeStyle = hsl(p.hue, 90, 72, 1 - p.age / p.life);
       ctx.lineWidth = p.size;
       ctx.stroke();
     }
     ctx.restore();
-
-    for (const p of particles) {
-      if (p.kind !== 'shard') continue;
-      const s = p.size * (p.age > p.life * 0.8 ? 0.7 : 1);
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      tracePath(ctx, [[0, -s], [s * 0.6, s * 0.3], [-s * 0.4, s * 0.7]], true);
-      ctx.fillStyle = hsl(p.hue, 65, p.light);
-      ctx.fill();
-      ctx.restore();
-    }
 
     ctx.textAlign = 'center';
     for (const l of labels) {
@@ -476,35 +688,50 @@ export function createScene(canvas) {
     ctx.globalAlpha = 1;
   }
 
-  function matchStage(stage) {
-    if (stage === gemStage) return;
-    gemStage = stage;
-    gem = buildGem(stage);
-    arrive();
-  }
-
   function draw(state) {
     matchStage(state.stage);
+    // A reload or a reset can change the damage without an event.
+    if (state.respawn <= 0 && state.fracture !== level) setLevel(state.fracture);
     const calm = calmQuery.matches;
-    drawBackdrop();
+    const showWeak = state.respawn <= 0 && intro === 0;
+
+    const dx = calm ? 0 : rand(-1, 1) * shake * 11;
+    const dy = calm ? 0 : rand(-1, 1) * shake * 11;
+    world.position.set(dx / R, -dy / R, 0);
+    drawWorld(state, showWeak);
+    world.position.set(0, 0, 0);
+    world.updateMatrixWorld();
+
+    ctx.clearRect(0, 0, width, height);
     ctx.save();
-    if (!calm) ctx.translate(rand(-1, 1) * shake * 11, rand(-1, 1) * shake * 11);
-    if (state.respawn <= 0) {
-      drawGem(state);
-      if (intro === 0) drawWeakPoint();
-    }
-    drawDrones(state);
+    ctx.translate(dx, dy);
+    if (showWeak) drawWeakPoint();
     drawEffects();
     ctx.restore();
     if (!calm && flash > 0.01) {
-      ctx.fillStyle = hsl(gem.hue, 70, 88, flash * 0.55);
+      ctx.fillStyle = hsl(hue, 70, 88, flash * 0.5);
       ctx.fillRect(0, 0, width, height);
     }
   }
 
+  setStage(1);
+  poseGem();
+
+  // Draw one of everything now, so the first break does not stall while the
+  // browser compiles shaders. The spare solid keeps the crystal shader alive
+  // when all of a gem's own solids are thrown away.
+  const spare = crystalMesh(gem.levels[0][0], look);
+  world.add(spare);
+  drones.pose(MAX_DRONES * LOOKS.length, 0, 0, 1.5, false);
+  shardMesh.setColorAt(0, new THREE.Color());
+  shardMesh.count = 1;
+  renderer.render(world, camera);
+  spare.removeFromParent();
+
   return {
     resize, hitTest, play, update, draw,
-    get weakPoint() { return toScreen(weak); },
+    get weakPoint() { return weakOnScreen(); },
     get center() { return { x: cx, y: cy }; },
+    get stats() { return { scale: quality.scale, dpr, calls: renderer.info.render.calls, geometries: renderer.info.memory.geometries, programs: renderer.info.programs.length, debris: debris.length }; },
   };
 }

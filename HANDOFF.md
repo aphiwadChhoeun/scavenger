@@ -14,7 +14,7 @@ The design document is [docs/GDD.md](docs/GDD.md). It covers what the game shoul
 
 | Command | What it does |
 | --- | --- |
-| `npm start` | Serves the game at http://localhost:5180 (needs Python 3) |
+| `npm start` | Serves the game at http://localhost:5180 |
 | `npm test` | Rules tests, using Node's built-in runner |
 | `npm run simulate` | Prints stage times for a simple player. Add minutes with `-- 120` |
 
@@ -33,10 +33,15 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - `scene.js` and `ui.js` never change game state. Player actions go through `main.js`.
 - The weak point's position lives in `scene.js`. The rules are only told whether a tap hit it.
 - All balance numbers are in `config.js`.
+- The gem is a set of convex solids built in `gems.js`. `crystal.js` traces light through each one, using its faces as shader inputs. A solid can have at most `MAX_FACES` faces; the tests check this.
+- Drones are drawn as instanced parts in `drones.js`; `scene.js` draws their lasers. At most 12 are shown. After that, each level gives one drone the next of six looks, until level 72. `LOOKS` holds the paint colours, and each part in `createDrones()` says which looks have it. Looks come from the drone level, so nothing extra is saved.
+- Cracks are paths from `growCracks()` in `gems.js`, revealed as health falls. `scene.js` starts each new burst where the player hit; those spots are not saved, so a reload redraws the cracks in their usual places.
+- Two canvases are stacked: `#scene` is three.js and takes the taps, `#effects` is 2D and sits on top.
+- three.js 0.188.0 is copied into `vendor/three`. To update it, replace `three.module.js`, `three.core.js` and `LICENSE` from the npm package.
 
 ## Common changes
 
-- **Balance or a new gem:** edit `config.js`, then run the simulator. New gems need only a name and hue.
+- **Balance or a new gem:** edit `config.js`, then run the simulator. A new gem also needs a model: add a function to `MODELS` in `gems.js`, in the same order as `GEMS`.
 - **New upgrade:** add it to `UPGRADES`, then use its level in `derive()` in `game.js`. Its row and save field appear automatically.
 - **New event:** return it from `game.js`, then handle it in `play()` in `scene.js` and `audio.js`.
 - **New saved field:** add it to `newState()` *and* `deserialize()`. Anything `deserialize()` does not copy is lost on reload.
@@ -48,12 +53,13 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - **Numbers overflow** at around stage 510, where gem health exceeds what JavaScript can store. Normal play is nowhere near this.
 - **Two open tabs overwrite each other's saves.** The last one to save wins.
 - **Pay while away trusts the device clock,** so it can be cheated. That's fine for a single-player game.
+- **The scene lowers its own resolution** when frames are slow, and undoes it if that did not help. `scavenger.scene.stats` shows the current scale.
 - **Hidden tabs report very low frame rates,** because browsers slow them down. Measure performance in a visible tab.
 
 ## What has been checked
 
-- 11 rules tests pass.
+- 19 tests pass: 11 for the rules, 5 for the gem models and cracks, and 3 for which look each drone has.
 - In the desktop app's built-in browser: tapping, breaking, buying, converting, stage changes, reloading, pay while away and a phone-sized layout, with no console errors.
-- Drawing took a median of about 0.4 ms per frame under heavy effects.
+- Drawing the 3D scene took about 2 ms per frame, GPU included, on a laptop with integrated AMD graphics at 644 x 768. A break takes 11-19 ms once.
 
-**Not checked:** how the sound sounds, real phones, Safari and Firefox, reduced-motion mode, the Erase progress button, and pacing with real players. `scene.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.
+**Not checked:** how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode, the Erase progress button, and pacing with real players. `scene.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.
