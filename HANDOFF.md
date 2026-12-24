@@ -92,7 +92,9 @@ Gem levels and materials, in the desktop app's built-in browser with no console 
 - Drones sent away, recalled, joined and bought while away, their flight, and the same with reduced motion forced.
 - The converter machine in the colours of all ten gems, orders for two gems, leaving midway, and a find freed behind it.
 - The Gems tab, the collection's Mine button and a phone-sized layout.
-- PLAYTHROUGH
+- The message and shards for a closed game, for drones sent to another gem and past the time limit.
+- Ten game-minutes from a new game, played by a script using the page's own buttons and taps, on a clock it drove itself: four gems opened, 77 upgrades, 30 changes of gem and one rare find.
+- In about two minutes of real-time play the usual frame took 8.3 ms, or 120 a second. The picture had lowered its resolution to 75% by then, while the pane was being hidden and shown and other work was running, so measure it again on a quiet machine.
 
 Checked before gem levels, and only partly repeated since:
 
@@ -103,4 +105,4 @@ Checked before gem levels, and only partly repeated since:
 - The cavern, in the same browser: all ten gems, taps, weak points, fractures and breaks, all five relics, the first and last drone looks, a rare find from leak to reveal, leaving for Exchange mid-break, forced reduced motion, a phone-sized and a very wide layout, and the lowest picture quality. It held 120 frames a second on an M3 Pro at 1226 x 1598 with fast tapping and breaks: 9.4 ms was the slowest frame, and drawing took about 4 ms.
 - The converter machine, in the same browser: all three order sizes, quick clicks, leaving midway, a find freed behind it and behind the drawer on top of it, leaving midway through a reveal, forced reduced motion, keyboard tabs and a phone-sized layout. It ran at a steady 60 frames a second at 1360 x 820 on integrated AMD graphics, taking about 13 ms a frame.
 
-**Not checked:** a message for pay while the game was closed in the browser since gem levels, the cavern's speed on integrated AMD graphics (before it, this view took about 2 ms there), how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode outside the rare finds, and pacing with real players. `scene.js`, `exchange.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.
+**Not checked:** gem levels played by a person, or in real time for more than about two minutes, the cavern's speed on integrated AMD graphics (before it, this view took about 2 ms there), how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode outside the rare finds, and pacing with real players. `scene.js`, `exchange.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.

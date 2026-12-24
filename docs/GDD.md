@@ -77,7 +77,7 @@ Old gems stay worth visiting because each is the only source of its material, an
 
 The Volatile timer starts at the first damage from any source. Traits do not affect combo, fracture bonuses, or pay from drones that are away.
 
-**Known weakness:** at a Volatile gem's outgrown levels, a tap or two always earns its bonus. It adds at most 36% to that gem's pay.
+**Known weakness:** at a Volatile gem's outgrown levels, a tap or two always earns its bonus. It adds at most 36% to that gem's pay before Shatter, and more as Shatter rises: about 66% at level 9.
 
 ## 6. Materials (Built)
 
