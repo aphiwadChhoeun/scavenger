@@ -1,5 +1,5 @@
 import * as game from './game.js';
-import { GEMS, UPGRADES } from './config.js';
+import { GEMS, MASTERY, UPGRADES } from './config.js';
 import { createScene } from './scene.js';
 import { createExchange } from './exchange.js';
 import { createAudio } from './audio.js';
@@ -69,6 +69,11 @@ function handle(events, at) {
     if (event.type === 'break' && event.opened !== null) {
       const { name } = UPGRADES.find(({ gem }) => gem === event.opened);
       news = `${GEMS[event.opened].name} is open. Its shards improve ${name}.`;
+    }
+    if (event.type === 'break' && event.mastery !== null) {
+      const { mastery } = event;
+      const gain = MASTERY.stronger.includes(mastery) ? `${game.gemTrait(state).name} is stronger, and it has a new look` : 'its final look';
+      news = `${GEMS[state.gem].name} mastery ${mastery}: ${gain}.`;
     }
   }
   showNews();
@@ -265,6 +270,13 @@ ui.updateSlow(state);
 payOffline((Date.now() - state.lastSeen) / 1000);
 save();
 if (opened.replaced && opened.canSave) ui.toast('Scavenger has changed: every gem now has its own levels and materials, so a new game has begun.', 9);
+if (!state.toldMastery) {
+  if (state.gems.some(({ best }) => best >= MASTERY.looks[0])) {
+    ui.toast('Every gem now has its own taste, and yours have mastery from the levels you broke. See the Gems tab.', 9);
+  }
+  state.toldMastery = true;
+  save();
+}
 setInterval(() => { if (!document.hidden) save(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 window.addEventListener('pagehide', () => { if (!document.hidden) save(); });

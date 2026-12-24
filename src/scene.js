@@ -595,6 +595,11 @@ export function createScene(canvas, overlay) {
           ring(cx, cy, R * 1.8, 0.9, 45);
           label(cx, cy + R * 0.5, `Quick break: +${formatNumber(event.shards)} shards`, 26, '#ffd98a', 1.6);
         }
+        if (event.mastery !== null) {
+          ring(cx, cy, R * 3.4, 1.2);
+          ring(cx, cy, R * 1.6, 1);
+          throwShards(cx, cy, 35, 5);
+        }
         flash = 1;
         shake = 1;
         break;

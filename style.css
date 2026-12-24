@@ -157,6 +157,13 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .go:hover { border-color: var(--c); }
 .gem-row { grid-template-columns: 1fr; border: 1px solid transparent; }
 .gem-row[aria-current=true] { border-color: var(--c); }
+.mastery { display: flex; align-items: center; gap: 0; margin: 8px 0 4px; }
+.mastery span { position: relative; flex: none; width: 26px; height: 26px; border: 2px solid hsl(var(--hue) 30% 40%); border-radius: 50%; color: var(--soft); font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }
+.mastery span + span { margin-left: 34px; }
+.mastery span + span::before { content: ''; position: absolute; right: 100%; top: 10px; width: 36px; height: 2px; margin-right: 2px; background: hsl(var(--hue) 30% 40%); }
+.mastery span.met { border-color: var(--c); background: var(--c); color: #121a1a; }
+.mastery span.met::before { background: var(--c); }
+.gem-row .next { color: var(--c); }
 .gem-row .trait { margin-left: 8px; background: hsl(var(--hue) 45% 20%); color: hsl(var(--hue) 80% 82%); font-size: 12px; font-weight: 600; }
 .gem-row .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; font-size: 13px; color: var(--soft); }
 .gem-row .go { min-height: 40px; padding: 0 14px; }

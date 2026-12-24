@@ -97,6 +97,7 @@ export function createAudio() {
       noise(0.9, 1.2, 1400);
       tone(90, 0.8, 0.8, { slideTo: 30 });
       [0, 4, 7, 12].forEach((n, i) => tone(523 * 2 ** (n / 12), 0.5, 0.3, { delay: 0.12 + i * 0.07 }));
+      if (event.mastery !== null) [12, 19, 24].forEach((n, i) => tone(523 * 2 ** (n / 12), 0.9, 0.28, { type: 'sine', delay: 0.45 + i * 0.12 }));
       if (event.quick) [16, 19, 24].forEach((n, i) => tone(523 * 2 ** (n / 12), 0.5, 0.25, { delay: 0.4 + i * 0.07 }));
     } else if (event.type === 'lightning') {
       noise(0.22, 0.8, 5200);

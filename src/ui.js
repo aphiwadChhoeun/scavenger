@@ -1,9 +1,9 @@
 // The HTML around the canvas. Rows are built once and then only updated, so
 // buttons never vanish under the player's finger. Rows for gems that are not
 // open yet stay hidden.
-import { CRYSTAL_COST, GEMS, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
+import { CRYSTAL_COST, GEMS, MASTERY, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
 import { canCraft, derive, dronesAt, gemTrait, maxConvert, maxHp, relicOpen, topLevel, upgradeCost } from './game.js';
-import { tasteOf } from './tastes.js';
+import { lookAt, nextUnlock } from './tastes.js';
 import { formatNumber } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -168,19 +168,37 @@ export function createUi(actions) {
     const visit = el('button', { className: 'go visit', type: 'button', textContent: 'Go', onclick: () => actions.goToGem(i) });
     const send = el('button', { className: 'go', type: 'button', onclick: () => actions.sendDrones(send.dataset.recall ? null : i) });
     visit.setAttribute('aria-label', `Go to ${gem.name}`);
-    const rules = tasteOf(i);
-    const trait = rules ? [el('span', { className: 'trait', textContent: rules.name, title: rules.text })] : [];
-    const row = tint(el('div', { className: 'row gem-row' }, el('div', {}, el('h3', {}, gem.name, level, ...trait),
-      el('p', { textContent: `Pays for ${upgrade.name}` }), held, el('div', { className: 'actions' }, here, visit, send))), i);
+    const taste = el('span', { className: 'trait' }), rules = el('p');
+    const steps = MASTERY.looks.map((step) => el('span', { textContent: step }));
+    const track = el('div', { className: 'mastery' }, ...steps), next = el('p', { className: 'next' });
+    track.setAttribute('role', 'img');
+    const row = tint(el('div', { className: 'row gem-row' }, el('div', {}, el('h3', {}, gem.name, level, taste),
+      rules, track, next, el('p', { textContent: `Pays for ${upgrade.name}` }), held, el('div', { className: 'actions' }, here, visit, send))), i);
     $('gem-list').append(row);
-    return { gem: i, row, level, held, here, visit, send };
+    return { gem: i, row, level, taste, rules, steps, track, next, held, here, visit, send };
   });
+
+  /** A gem's taste, and how far its mastery has got. */
+  function updateMastery(state, { gem, taste, rules, steps, track, next }) {
+    const { name, text } = gemTrait(state, gem);
+    const { best } = state.gems[gem];
+    const reached = lookAt(best), goal = nextUnlock(best);
+    setText(taste, name);
+    setText(rules, text);
+    steps.forEach((step, i) => step.classList.toggle('met', i < reached));
+    track.setAttribute('aria-label', `Mastery: ${reached} of ${steps.length} steps reached`);
+    setText(next, goal === null ? 'Mastered'
+      : MASTERY.stronger.includes(goal) ? `Next: break level ${goal} for a stronger ${name} and a new look`
+        : `Next: break level ${goal} for the final look`);
+  }
 
   function updateGems(state) {
     let anyFresh = false;
-    for (const { gem, row, level, held, here, visit, send } of gemRows) {
+    for (const parts of gemRows) {
+      const { gem, row, level, held, here, visit, send } = parts;
       row.hidden = gem >= state.open;
       if (row.hidden) continue;
+      updateMastery(state, parts);
       const current = gem === state.gem, away = state.drones === gem;
       const { shard, crystal, best, level: now } = state.gems[gem];
       const fresh = !current && gem > 0 && best === 0 && !state.upgrades[UPGRADES.find((u) => u.gem === gem).id];
