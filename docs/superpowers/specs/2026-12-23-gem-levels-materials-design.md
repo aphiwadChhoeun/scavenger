@@ -78,7 +78,7 @@ The code agrees. Each stage has 4x the health of the last but pays only 1.2x the
 - The gem-to-upgrade mapping is a **(call)**, shown to the owner without objection.
 - Ordinary levels cost shards. **Every 10th level costs crystals** and is a bigger jump. **(call)** Chisel and Drone double, as now. For the others, the 10th level counts as three.
 - **No upgrade has a maximum level. (call)** Six have one today or would have had one, and a gem whose upgrade is finished would have nothing left to offer. Rising prices slow them instead.
-- An upgrade is locked until its gem is open. The row stays visible and says which gem opens it.
+- An upgrade is locked until its gem is open. Its row is hidden until then. (Changed by the owner on 2026-12-23; the row used to stay visible and say which gem opens it.)
 
 **Relics** keep their effects and pairs of gems. Each costs crystals from both gems and nothing else. Price each at 2-8 minutes of simulated income when its later gem first reaches level 3.
 

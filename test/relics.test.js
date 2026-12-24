@@ -151,3 +151,15 @@ test('relics survive a save, and old or damaged saves load', () => {
   assert.equal(odd.relics.hive, false);
   assert.deepEqual(odd.equipped, ['twin']);
 });
+
+test('a relic is available once both of its gems are open', () => {
+  const s = g.newState();
+  assert.equal(RELICS.some((relic) => g.relicOpen(s, relic)), false, 'a new game has none');
+  for (const relic of RELICS) {
+    const later = Math.max(...relic.gems);
+    s.open = later;
+    assert.equal(g.relicOpen(s, relic), false, `${relic.id} needs its later gem`);
+    s.open = later + 1;
+    assert.equal(g.relicOpen(s, relic), true, relic.id);
+  }
+});

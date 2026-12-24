@@ -147,7 +147,7 @@ Lightning counts as a weak-point hit but does not move the weak point. Relics do
 
 **Balance,** simulated as total damage compared with no relics, before gem levels were added and not measured again since: Glass Hammer gives about 3x to a player who only hits weak points, Storm Chisel 3-7x to one who never aims, and Hive Core with Echo Engine 5-11x to one who only watches. Echo Engine alone does little for an active player. Every bonus is a fixed multiple or limited by the combo maximum, so none compounds.
 
-**Collection.** Each gem can hide one rare find: a clearer, smaller stone with a lost object sealed inside. There are ten, kept in a drawer where missing ones show as gem-shaped hollows. They give no damage or income; they are there to be proud of and to hunt.
+**Collection.** Each gem can hide one rare find: a clearer, smaller stone with a lost object sealed inside. There are ten, kept in a drawer where the missing ones of open gems show as gem-shaped hollows. They give no damage or income; they are there to be proud of and to hunt.
 
 | Rule | Value |
 | --- | --- |
@@ -204,7 +204,7 @@ Real players will be slower. **No one has playtested this pacing yet.**
 - **Look:** a dark cavern over a still lake, lit by a 3D crystal whose shape and colour set the mood. The cave brightens as the gem weakens and goes dark when it breaks. Each of the 10 gems has its own model. Amber is reserved for weak points, combos and the main action; drone lasers are cool blue so they never compete with it.
 - **Feedback:** cracks spread from where the player hits, dark at first and glowing as the gem nears breaking; a chunk breaks off at each fracture; shards fly to the wallet; shake and flash are saved for weak points, fractures and breaks. Each hit also flickers on the cave walls and ripples the lake, more for bigger hits; broken pieces sink.
 - **Sound:** generated in the browser. Weak-point hits climb a musical scale with the combo.
-- **Layout:** the main area follows the tab. Exchange shows the converter machine; Workshop, Relics and Gems show the gem. The tabs sit beside it, or below it on phones.
+- **Layout:** the main area follows the tab. Exchange shows the converter machine; Workshop, Relics and Gems show the gem. Every section, and the collection, shows only what is open: anything tied to a gem stays hidden until that gem opens, and a relic until both of its gems do. The tabs sit beside it, or below it on phones.
 - **Controls:** mouse, touch, or Space/Enter. Keyboard taps cannot hit weak points.
 - **Accessibility:** the system's reduced-motion setting turns off shake and flash and thins out particles.
 

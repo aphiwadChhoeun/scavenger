@@ -1,4 +1,4 @@
-// The collection: a drawer of ten spaces, one for each gem's rare find.
+// The collection: a drawer with a space for each open gem's rare find.
 // Reads the state and never changes it.
 import * as THREE from '../vendor/three/three.module.js';
 import { GEMS } from './config.js';
@@ -106,13 +106,12 @@ export function createDrawer({ onHunt, onClose }) {
     let count = 0;
     spaces.forEach(({ button, label }, i) => {
       const found = isFound(state, i);
-      const reached = i < state.open;
       if (found) count += 1;
       button.classList.toggle('found', found);
-      button.disabled = !reached;
+      button.hidden = i >= state.open;
       button.setAttribute('aria-pressed', String(i === picked));
-      button.setAttribute('aria-label', !reached ? `Empty space. Open ${GEMS[i].name} first` : `${GEMS[i].name}, ${found ? 'found' : 'missing'}`);
-      label.textContent = reached ? GEMS[i].name : 'Locked gem';
+      button.setAttribute('aria-label', `${GEMS[i].name}, ${found ? 'found' : 'missing'}`);
+      label.textContent = GEMS[i].name;
       if (found && !stones[i]) {
         const stone = createStone(i);
         const scene = new THREE.Scene();
@@ -141,8 +140,7 @@ export function createDrawer({ onHunt, onClose }) {
     if (!size) return;
     if (!stones[gem]) {
       if (!cleared && !changed) return;
-      if (gem < state.open) drawHollow(canvas, gem);
-      else canvas.getContext('2d').clearRect(0, 0, size, size);
+      drawHollow(canvas, gem);
       return;
     }
     const { stone, scene } = stones[gem];

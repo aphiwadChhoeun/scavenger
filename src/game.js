@@ -378,9 +378,12 @@ export function convert(state, gem, count) {
   return true;
 }
 
+/** Whether a relic can be seen yet: both of its gems are open. */
+export const relicOpen = (state, relic) => relic.gems.every((gem) => isOpen(state, gem));
+
 export function canCraft(state, relic) {
-  return !state.relics[relic.id]
-    && relic.gems.every((gem, i) => isOpen(state, gem) && state.gems[gem].crystal >= relic.price[i]);
+  return !state.relics[relic.id] && relicOpen(state, relic)
+    && relic.gems.every((gem, i) => state.gems[gem].crystal >= relic.price[i]);
 }
 
 /** Make a relic, and equip it if a slot is free. */

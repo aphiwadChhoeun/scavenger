@@ -1,7 +1,8 @@
 // The HTML around the canvas. Rows are built once and then only updated, so
-// buttons never vanish under the player's finger.
-import { CRYSTAL_COST, GEMS, OPEN_LEVEL, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
-import { canCraft, derive, dronesAt, gemTrait, maxConvert, maxHp, topLevel, upgradeCost } from './game.js';
+// buttons never vanish under the player's finger. Rows for gems that are not
+// open yet stay hidden.
+import { CRYSTAL_COST, GEMS, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
+import { canCraft, derive, dronesAt, gemTrait, maxConvert, maxHp, relicOpen, topLevel, upgradeCost } from './game.js';
 import { formatNumber } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +21,6 @@ function tint(node, gem) {
   node.style.setProperty('--c', `hsl(${hue} 65% 68%)`);
   return node;
 }
-const UNLOCKS = (gem) => `Break ${GEMS[gem - 1].name} level ${OPEN_LEVEL} to open ${GEMS[gem].name}.`;
 const NEEDS_DRONES = ['hive', 'echo'];
 
 const ICONS = {
@@ -47,13 +47,13 @@ export function createUi(actions) {
 
   const upgradeRows = GEMS.map((gem, i) => {
     const upgrade = UPGRADES.find((u) => u.gem === i);
-    const level = el('span'), text = el('p'), held = el('b'), go = el('button', { className: 'go', type: 'button', textContent: 'Go', onclick: () => actions.goToGem(i) });
+    const level = el('span'), held = el('b'), go = el('button', { className: 'go', type: 'button', textContent: 'Go', onclick: () => actions.goToGem(i) });
     go.setAttribute('aria-label', `Go to ${gem.name}`);
     const button = el('button', { className: 'buy', type: 'button', onclick: () => actions.buy(upgrade.id) });
     const cost = el('p', { className: 'held' }, held, go);
-    const row = tint(el('div', { className: 'row' }, el('div', {}, el('h3', {}, upgrade.name, level), text, cost), button), i);
+    const row = tint(el('div', { className: 'row' }, el('div', {}, el('h3', {}, upgrade.name, level), el('p', { textContent: upgrade.text }), cost), button), i);
     $('workshop').append(row);
-    return { gem: i, upgrade, row, level, text, held, cost, go, button };
+    return { gem: i, upgrade, row, level, held, go, button };
   });
 
   const picks = GEMS.map((gem, i) => {
@@ -91,6 +91,9 @@ export function createUi(actions) {
 
   function updateRelics(state) {
     const used = state.equipped.length;
+    const any = RELICS.some((relic) => relicOpen(state, relic));
+    $('relic-slots').hidden = $('relic-sockets').hidden = !any;
+    setText($('relic-note'), any ? 'Relics are made from the crystals of two gems. Swapping them is free.' : 'No relics yet. Open more gems to find some.');
     sockets.forEach((socket, i) => {
       const id = state.equipped[i] ?? '';
       if ((socket.dataset.relic ?? '') === id) return; // rebuild only on a change, so the animation plays once
@@ -100,6 +103,7 @@ export function createUi(actions) {
     setText($('relic-slots'), `${used} of ${RELIC_SLOTS} slots in use`);
     for (const { relic, row, costs, price, asleep, button } of relicRows) {
       const owned = state.relics[relic.id];
+      row.hidden = !owned && !relicOpen(state, relic);
       const equipped = state.equipped.includes(relic.id);
       row.classList.toggle('equipped', equipped);
       price.hidden = owned;
@@ -174,19 +178,20 @@ export function createUi(actions) {
   function updateGems(state) {
     let anyFresh = false;
     for (const { gem, row, level, held, here, visit, send } of gemRows) {
-      const open = gem < state.open, current = gem === state.gem, away = state.drones === gem;
+      row.hidden = gem >= state.open;
+      if (row.hidden) continue;
+      const current = gem === state.gem, away = state.drones === gem;
       const { shard, crystal, best, level: now } = state.gems[gem];
-      const fresh = open && !current && gem > 0 && best === 0 && !state.upgrades[UPGRADES.find((u) => u.gem === gem).id];
+      const fresh = !current && gem > 0 && best === 0 && !state.upgrades[UPGRADES.find((u) => u.gem === gem).id];
       anyFresh ||= fresh;
-      row.classList.toggle('locked', !open);
       row.classList.toggle('fresh', fresh);
       row.setAttribute('aria-current', String(current));
-      setText(level, open ? `Level ${now}` : 'Locked');
-      setText(held, open ? `${formatNumber(shard)} shards, ${formatNumber(crystal)} crystals` : UNLOCKS(gem));
+      setText(level, `Level ${now}`);
+      setText(held, `${formatNumber(shard)} shards, ${formatNumber(crystal)} crystals`);
       here.hidden = !current;
-      visit.hidden = !open || current;
+      visit.hidden = current;
       // Drones already follow the player, so there is nothing to send to this gem.
-      send.hidden = !open || !state.upgrades.drone || (current && !away);
+      send.hidden = !state.upgrades.drone || (current && !away);
       send.dataset.recall = away ? '1' : '';
       setText(send, away ? 'Drones here: recall' : 'Send drones');
       send.setAttribute('aria-label', away ? `Recall drones from ${GEMS[gem].name}` : `Send drones to ${GEMS[gem].name}`);
@@ -254,13 +259,10 @@ export function createUi(actions) {
     setText($('mute'), state.muted ? 'Sound off' : 'Sound on');
     $('mute').setAttribute('aria-pressed', String(state.muted));
 
-    for (const { gem: at, upgrade, row, level, text, held, cost, go, button } of upgradeRows) {
-      const open = at < state.open;
-      row.classList.toggle('locked', !open);
-      button.hidden = cost.hidden = !open;
-      setText(level, open ? `Level ${state.upgrades[upgrade.id]}` : 'Locked');
-      setText(text, open ? upgrade.text : `${upgrade.text} ${UNLOCKS(at)}`);
-      if (!open) { row.classList.remove('ready'); continue; }
+    for (const { gem: at, upgrade, row, level, held, go, button } of upgradeRows) {
+      row.hidden = at >= state.open;
+      if (row.hidden) continue;
+      setText(level, `Level ${state.upgrades[upgrade.id]}`);
       const { currency, amount } = upgradeCost(upgrade, state.upgrades[upgrade.id]);
       const have = state.gems[at][currency];
       const met = have >= amount;
@@ -285,7 +287,7 @@ export function createUi(actions) {
         button.disabled = most < (count === 'max' ? 1 : count);
       }
       picks.forEach((button, i) => {
-        button.disabled = i >= state.open;
+        button.hidden = i >= state.open;
         button.setAttribute('aria-pressed', String(i === picked));
       });
     }
