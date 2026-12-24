@@ -7,7 +7,7 @@
 // plane maps straight to the screen.
 import * as THREE from '../vendor/three/three.module.js';
 import { FRACTURES, GEMS, HUNT, RELICS, RELIC_RULES } from './config.js';
-import { derive, gemIndex, gemInfo, gemTrait, maxHp } from './game.js';
+import { derive, dronesAt, gemTrait, maxHp } from './game.js';
 import { formatNumber } from './format.js';
 import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, leakHue, moveSolid } from './gems.js';
 import { createCracks, crystalMesh, dispose, weakLights } from './crystal.js';
@@ -44,7 +44,6 @@ const STEPS = [
 const RESIST_COLOR = '#93a5a8'; // damage numbers for hits the gem's trait weakened
 const RELIC_HUES = Object.fromEntries(RELICS.map((relic) => [relic.id, relic.hue]));
 const BOLT_LIFETIME = 0.28;
-const DROP_LIFETIME = 1.5;
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -152,7 +151,6 @@ export function createScene(canvas, overlay) {
 
   const shards = [];
   const bolts = []; // Storm Chisel lightning
-  const drops = []; // essence rising from a broken gem
   const sparksList = [];
   const labels = [];
   const rings = [];
@@ -166,7 +164,7 @@ export function createScene(canvas, overlay) {
   let book = null; // where finds fly to, on screen
   let shown = null; // the find being revealed, and its stone
   let crackHue;
-  let gem, hue, gemStage, level;
+  let gem, hue, gemShown, level;
   let gemMeshes = [];
   let time = 0;
   let even = 1; // evens out how bright each gem's inner light looks
@@ -226,10 +224,11 @@ export function createScene(canvas, overlay) {
 
   // ---- The gem ----
 
-  function setStage(stage) {
-    gemStage = stage;
-    gem = buildGem(stage);
-    hue = gemInfo(stage).hue;
+  /** Show a gem, given its place in GEMS. */
+  function setGem(index) {
+    gemShown = index;
+    gem = buildGem(index + 1);
+    hue = GEMS[index].hue;
     look.tint.value.setHSL(hue / 360, 0.8, 0.6);
     look.glow.value.setHSL(((hue + 12) % 360) / 360, 0.9, 0.5);
     glowColor.setHSL(hue / 360, 0.95, 0.5);
@@ -240,7 +239,7 @@ export function createScene(canvas, overlay) {
     setLevel(0);
   }
 
-  const drawCracks = () => cracks.build(gem.levels[level], growCracks(gemStage, origins));
+  const drawCracks = () => cracks.build(gem.levels[level], growCracks(gemShown + 1, origins));
 
   function clearCracks() {
     damage = damageGoal = fresh = bursts = 0;
@@ -418,7 +417,7 @@ export function createScene(canvas, overlay) {
       if (!hit) continue;
       const beam = { drone: i, spot: new THREE.Vector3(...hit.point), age: 0 };
       // A mirrored gem throws the beam back out at an angle.
-      if (gemTrait(gemStage)?.drone < 1) beam.bounce = side + rand(0.35, 0.8) * (Math.random() < 0.5 ? -1 : 1);
+      if (gemTrait(gemShown)?.drone < 1) beam.bounce = side + rand(0.35, 0.8) * (Math.random() < 0.5 ? -1 : 1);
       beams.push(beam);
       drones.kick(i);
       const p = beamTarget(beam);
@@ -432,7 +431,7 @@ export function createScene(canvas, overlay) {
 
   /** React to one game event. `at` is where the player tapped, if they did. */
   function play(event, state, at) {
-    matchStage(state.stage);
+    matchGem(state.gem);
     matchRelics(state);
     const x = at?.x ?? cx + rand(-0.4, 0.4) * R;
     const y = at?.y ?? cy + rand(-0.4, 0.4) * R;
@@ -520,18 +519,13 @@ export function createScene(canvas, overlay) {
         root.add(shown.stone.group);
         ring(cx, cy, R * 3.4, 1.4);
         break;
-      case 'essence':
-        if (state.reveal) break; // one treasure at a time
-        drops.push({ hue, age: 0 });
-        ring(cx, cy, R * 1.2, 0.8);
-        break;
       case 'spawn':
         arrive();
         break;
     }
   }
 
-  const isHiding = (state) => state.hiding[gemIndex(state.stage)];
+  const isHiding = (state) => state.hiding[state.gem];
 
   function endReveal() {
     shown?.stone.dispose();
@@ -577,7 +571,7 @@ export function createScene(canvas, overlay) {
    * means the gem was broken meanwhile, so its cracks are out of date.
    */
   function resume(replaced) {
-    for (const list of [shards, sparksList, labels, rings, shots, beams, bolts, drops]) list.length = 0;
+    for (const list of [shards, sparksList, labels, rings, shots, beams, bolts]) list.length = 0;
     prune(debris, () => false, (d) => dispose(d.mesh));
     squash = shake = flash = flare = wave.power = 0;
     cavern.settle();
@@ -587,9 +581,9 @@ export function createScene(canvas, overlay) {
     quality.refresh();
   }
 
-  function matchStage(stage) {
-    if (stage === gemStage) return;
-    setStage(stage);
+  function matchGem(index) {
+    if (index === gemShown) return;
+    setGem(index);
     resetWeakPoints();
     intro = 0.45;
     tilt.x = tilt.y = tilt.vx = tilt.vy = 0;
@@ -664,14 +658,13 @@ export function createScene(canvas, overlay) {
       if (shot.wait <= 0) fire(shot.drone);
     }
     prune(shots, (s) => s.wait > 0);
-    for (const list of [labels, rings, beams, bolts, drops]) for (const item of list) item.age += dt;
+    for (const list of [labels, rings, beams, bolts]) for (const item of list) item.age += dt;
     prune(shards, (p) => p.age < p.life);
     prune(sparksList, (p) => p.age < p.life);
     prune(debris, (d) => d.age < DEBRIS_LIFETIME, (d) => dispose(d.mesh));
     prune(labels, (l) => l.age < l.life);
     prune(rings, (r) => r.age < r.life);
     prune(bolts, (b) => b.age < BOLT_LIFETIME);
-    prune(drops, (d) => d.age < DROP_LIFETIME);
     prune(beams, (b) => b.age < BEAM_LIFETIME + BEAM_COOLDOWN);
   }
 
@@ -735,7 +728,7 @@ export function createScene(canvas, overlay) {
     dust.rotation.y = time * 0.02;
     dust.position.y = Math.sin(time * 0.1) * 0.2;
 
-    const upgraded = drones.pose(state.upgrades.drone, time, clamp(state.droneTimer, 0, 1), cx / R, calmQuery.matches);
+    const upgraded = drones.pose(dronesAt(state, state.gem) ? state.upgrades.drone : 0, time, clamp(state.droneTimer, 0, 1), cx / R, calmQuery.matches);
     for (const i of upgraded) {
       const p = toScreen(drones.center(i));
       ring(p.x, p.y, R * 0.35, 0.5, BEAM_HUE);
@@ -880,35 +873,6 @@ export function createScene(canvas, overlay) {
     ctx.lineJoin = 'miter';
   }
 
-  /** A small bright gem that rises out of the break and fades. */
-  function drawDrop(drop) {
-    const t = drop.age / DROP_LIFETIME;
-    const size = R * 0.13 * Math.min(1, drop.age / 0.15);
-    const y = cy - R * 0.75 * (1 - (1 - t) ** 3);
-    ctx.save();
-    ctx.translate(cx, y);
-    ctx.globalAlpha = 1 - t ** 4;
-    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 3);
-    glow.addColorStop(0, hsl(drop.hue, 90, 70, 0.7));
-    glow.addColorStop(1, hsl(drop.hue, 90, 60, 0));
-    ctx.fillStyle = glow;
-    ctx.fillRect(-size * 3, -size * 3, size * 6, size * 6);
-    tracePath(ctx, [[0, -size], [size * 0.75, -size * 0.3], [0, size], [-size * 0.75, -size * 0.3]], true);
-    ctx.fillStyle = hsl(drop.hue, 75, 66);
-    ctx.fill();
-    ctx.strokeStyle = hsl(drop.hue, 90, 92);
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.font = '700 20px "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(12, 18, 18, 0.7)';
-    ctx.strokeText('+1 essence', 0, size + 26);
-    ctx.fillStyle = hsl(drop.hue, 80, 85);
-    ctx.fillText('+1 essence', 0, size + 26);
-    ctx.restore();
-  }
-
   /** Soft rays around the stone, starting outside it, and its name below. */
   function drawReveal(state) {
     const { seconds, flight, light } = revealProgress(state);
@@ -983,11 +947,10 @@ export function createScene(canvas, overlay) {
       ctx.fillText(l.text, l.x, y);
     }
     ctx.globalAlpha = 1;
-    drops.forEach(drawDrop);
   }
 
   function draw(state) {
-    matchStage(state.stage);
+    matchGem(state.gem);
     matchRelics(state);
     // A reload or a reset can change the damage without an event.
     if (state.respawn <= 0 && state.fracture !== level) setLevel(state.fracture);
@@ -1014,7 +977,7 @@ export function createScene(canvas, overlay) {
     }
   }
 
-  setStage(1);
+  setGem(0);
   resetWeakPoints(1);
   poseGem();
 
@@ -1042,6 +1005,8 @@ export function createScene(canvas, overlay) {
 
   return {
     resize, hitTest, play, update, draw, resume, renderer,
+    /** The same gem again, whole: the player changed its level. */
+    renew: arrive,
     /** Where finds fly to, in the same coordinates as taps. */
     setBookPoint(x, y) { book = { x, y }; },
     get weakPoints() { return weaks.map(weakOnScreen); },

@@ -83,8 +83,6 @@ export function createAudio() {
     } else if (event.type === 'lightning') {
       noise(0.22, 0.8, 5200);
       tone(1400, 0.18, 0.2, { type: 'sawtooth', slideTo: 180 });
-    } else if (event.type === 'essence') {
-      [12, 16, 19, 24].forEach((n, i) => tone(523 * 2 ** (n / 12), 0.6, 0.2, { type: 'sine', delay: 0.35 + i * 0.09 }));
     } else if (event.type === 'leak') {
       tone(110, 0.9, 0.5, { slideTo: 82 }); // something is wrong with this one
       tone(165, 0.9, 0.2, { type: 'sine', slideTo: 156 });
@@ -99,10 +97,9 @@ export function createAudio() {
       noise(0.12, 0.5, 1100);
       tone(140, 0.16, 0.4, { slideTo: 60 });
     } else if (event.type === 'strike') {
-      const root = event.to === 'prism' ? 659 : 523;
       noise(0.25 + event.power * 0.5, 0.5 + event.power * 0.6, 1300);
       tone(95, 0.35 + event.power * 0.5, 0.7, { slideTo: 32 });
-      [0, 7, 12, 19].slice(0, event.power < 0.5 ? 2 : 4).forEach((n, i) => tone(root * 2 ** (n / 12), 0.9, 0.24, { type: 'sine', delay: 0.06 + i * 0.07 }));
+      [0, 7, 12, 19].slice(0, event.power < 0.5 ? 2 : 4).forEach((n, i) => tone(523 * 2 ** (n / 12), 0.9, 0.24, { type: 'sine', delay: 0.06 + i * 0.07 }));
     } else if (event.type === 'craft') {
       noise(0.15, 0.5, 2600);
       [0, 7, 12, 19].forEach((n, i) => tone(392 * 2 ** (n / 12), 0.5, 0.3, { delay: i * 0.08 }));

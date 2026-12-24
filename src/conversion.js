@@ -1,5 +1,5 @@
 // The timing of a conversion at the machine: it charges, may land some early
-// blows, then strikes. No browser code. The currency itself has already
+// blows, then strikes. No browser code. The crystals have already
 // changed hands in game.js; this only decides when things look and sound.
 
 // `blows` are seconds before the strike.
@@ -15,7 +15,7 @@ export const smooth = (t) => { const c = clamp(t, 0, 1); return c * c * (3 - 2 *
 
 /**
  * Add an order: { from, to, count, size }. Returns the run to keep. It joins an
- * order for the same currency that has not struck yet, or else waits its turn.
+ * order for the same gem that has not struck yet, or else waits its turn.
  */
 export function start(run, order) {
   if (!run) {

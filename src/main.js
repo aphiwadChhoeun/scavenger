@@ -1,13 +1,13 @@
 import * as game from './game.js';
-import { GEMS, RECIPES } from './config.js';
+import { GEMS, UPGRADES } from './config.js';
 import { createScene } from './scene.js';
 import { createExchange } from './exchange.js';
 import { createAudio } from './audio.js';
 import { createUi } from './ui.js';
 import { createDrawer } from './drawer.js';
 import { formatDuration, formatNumber } from './format.js';
+import { SAVE_KEY, openSave } from './storage.js';
 
-const SAVE_KEY = 'scavenger-save';
 const canvas = document.getElementById('scene');
 const scene = startScene();
 const audio = createAudio();
@@ -21,16 +21,14 @@ function startScene() {
   }
 }
 
-let state = load() ?? game.newState(Date.now());
+const opened = openSave({ getItem: (key) => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) }, Date.now());
+let { state } = opened;
 audio.setMuted(state.muted);
-
-function load() {
-  try { return game.deserialize(localStorage.getItem(SAVE_KEY)); } catch { return null; }
-}
 
 let saveFailed = false;
 function save() {
   try {
+    if (!opened.canSave) throw new Error('The old save has no backup');
     localStorage.setItem(SAVE_KEY, game.serialize(state, Date.now()));
   } catch {
     if (!saveFailed) ui.toast('Your browser is blocking saves, so progress will be lost on reload.', 6);
@@ -67,8 +65,11 @@ function handle(events, at) {
   for (const event of events) {
     if (view === 'gem') scene.play(event, state, at);
     else if (event.type === 'break') replaced = true;
-    if (view === 'gem' && (event.type !== 'essence' || !state.reveal)) audio.play(event);
-    if (event.type === 'break' && event.unlockedNext) news = `Stage ${state.unlocked} unlocked. You found ${GEMS[game.gemIndex(state.stage)].name} essence.`;
+    if (view === 'gem') audio.play(event);
+    if (event.type === 'break' && event.opened !== null) {
+      const { name } = UPGRADES.find(({ gem }) => gem === event.opened);
+      news = `${GEMS[event.opened].name} is open. Its shards improve ${name}.`;
+    }
   }
   showNews();
 }
@@ -77,12 +78,11 @@ const ui = createUi({
   buy(id) {
     if (game.buy(state, id)) changed({ type: 'buy' });
   },
-  convert(id, count) {
-    const recipe = RECIPES.find((r) => r.id === id);
-    const made = count === 'max' ? game.maxConvert(state, recipe) : count;
-    if (!game.convert(state, id, made)) return;
+  convert(gem, count) {
+    const made = count === 'max' ? game.maxConvert(state, gem) : count;
+    if (!game.convert(state, gem, made)) return;
     changed();
-    exchange.convert(recipe, made, { 1: 'pulse', 10: 'surge', max: 'overload' }[count]);
+    exchange.convert(gem, made, { 1: 'pulse', 10: 'surge', max: 'overload' }[count]);
   },
   craft(id) {
     if (game.craft(state, id)) changed({ type: 'craft' });
@@ -90,15 +90,24 @@ const ui = createUi({
   toggleRelic(id) {
     if (game.toggleRelic(state, id)) changed({ type: 'buy' });
   },
-  goToStage(stage, relative = false) {
-    if (!game.goToStage(state, relative ? state.stage + stage : stage)) return;
+  goToGem(gem) {
+    if (!game.goToGem(state, gem)) return;
     changed();
     showNews();
+  },
+  changeLevel(by) { goToLevel(state.gems[state.gem].level + by); },
+  sendDrones(gem) {
+    if (game.sendDrones(state, gem)) changed({ type: 'buy' });
+  },
+  pickGem(gem) {
+    exchange.setGem(gem);
+    ui.setView(view, gem);
+    changed();
   },
   showTab(id) { show(id === 'exchange' ? 'exchange' : 'gem'); },
   openCollection() {
     // Keep a find that is waiting behind the machine a surprise.
-    const waiting = view === 'exchange' && state.reveal ? game.gemIndex(state.stage) : null;
+    const waiting = view === 'exchange' && state.reveal ? state.gem : null;
     drawer.setWaiting(waiting);
     drawer.open(state);
     game.markSeen(state);
@@ -116,14 +125,24 @@ const ui = createUi({
     audio.setMuted(false);
     news = null;
     unseen = null;
-    ui.clearStages();
+    if (view === 'exchange') { exchange.setGem(0); ui.setView(view, 0); }
     changed();
   },
 });
 
+/** Mine another level of the same gem. */
+function goToLevel(level) {
+  if (!game.goToLevel(state, level)) return;
+  if (view === 'gem') scene.renew();
+  else replaced = true;
+  changed();
+  showNews();
+}
+
 const drawer = createDrawer({
-  onHunt(stage) {
-    if (game.goToStage(state, stage)) changed();
+  onHunt(gem, level) {
+    if (game.goToGem(state, gem)) changed();
+    goToLevel(level);
     if (view === 'exchange') ui.openTab('workshop');
   },
   onClose() {
@@ -141,17 +160,19 @@ function revealUnseen() {
 }
 
 const exchange = createExchange(scene.renderer, canvas, {
-  walletPoint: (currency) => pointOn(ui.walletCells[currency], 0.5),
+  walletPoint: () => pointOn(ui.walletCells.crystal, 0.5),
   onSound: (event) => audio.play(event),
-  onLand: (currency) => ui.landCurrency(currency),
+  onLand: (gem) => ui.landCrystal(gem),
 });
 
 /** Put the gem or the converter machine in the main area. */
 function show(next) {
   if (next === view) return;
   view = next;
-  ui.setView(view);
+  ui.setView(view, state.gem);
   if (view === 'exchange') {
+    exchange.setGem(state.gem);
+    ui.updateSlow(state);
     exchange.enter();
     return;
   }
@@ -205,7 +226,7 @@ function payOffline(seconds) {
   const pay = game.collectOffline(state, seconds);
   if (!pay) return;
   const limit = pay.capped ? ' (the limit)' : '';
-  ui.toast(`Your drones mined ${formatNumber(pay.shards)} shards in ${formatDuration(pay.seconds)}${limit}.`, 6);
+  ui.toast(`Your drones mined ${formatNumber(pay.shards)} ${GEMS[pay.gem].name} shards in ${formatDuration(pay.seconds)}${limit}.`, 6);
 }
 
 let last = performance.now();
@@ -243,6 +264,7 @@ resize();
 ui.updateSlow(state);
 payOffline((Date.now() - state.lastSeen) / 1000);
 save();
+if (opened.replaced && opened.canSave) ui.toast('Scavenger has changed: every gem now has its own levels and materials, so a new game has begun.', 9);
 setInterval(() => { if (!document.hidden) save(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 window.addEventListener('pagehide', () => { if (!document.hidden) save(); });

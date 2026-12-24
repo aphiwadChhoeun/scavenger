@@ -1,7 +1,7 @@
 // The HTML around the canvas. Rows are built once and then only updated, so
 // buttons never vanish under the player's finger.
-import { CURRENCIES, GEMS, RECIPES, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
-import { canCraft, derive, gemIndex, gemInfo, gemTrait, maxConvert, maxHp, stageHp, stageYield, upgradeCost } from './game.js';
+import { CRYSTAL_COST, GEMS, OPEN_LEVEL, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
+import { canCraft, derive, dronesAt, gemTrait, maxConvert, maxHp, topLevel, upgradeCost } from './game.js';
 import { formatNumber } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,7 +13,15 @@ function el(tag, props = {}, ...children) {
 }
 
 const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
-const tint = (node, currency) => { node.style.setProperty('--c', CURRENCIES[currency].color); return node; };
+/** Give an element a gem's colour. */
+function tint(node, gem) {
+  const { hue } = GEMS[gem];
+  node.style.setProperty('--hue', hue);
+  node.style.setProperty('--c', `hsl(${hue} 65% 68%)`);
+  return node;
+}
+const UNLOCKS = (gem) => `Break ${GEMS[gem - 1].name} level ${OPEN_LEVEL} to open ${GEMS[gem].name}.`;
+const NEEDS_DRONES = ['hive', 'echo'];
 
 const ICONS = {
   twin: '<path d="M8 3l4 8-4 10-4-10z"/><path d="M16 2l4 9-4 9-4-9z" opacity=".65"/>',
@@ -31,92 +39,52 @@ function relicIcon(relic) {
 
 export function createUi(actions) {
   const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const walletCells = {};
-  for (const [id, { name }] of Object.entries(CURRENCIES)) {
-    walletCells[id] = el('dd');
-    $('wallet').append(tint(el('div', {}, el('dt', { textContent: name }), walletCells[id]), id));
-  }
+  const walletCells = { shard: el('dd'), crystal: el('dd') };
+  $('wallet').append(el('div', {}, el('dt', { textContent: 'Shards' }), walletCells.shard),
+    el('div', {}, el('dt', { textContent: 'Crystals' }), walletCells.crystal));
+  let picked = null; // the gem at the machine, while it is in view
+  let walletGem = null;
 
-  const upgradeRows = [];
-  for (const [currency, { name }] of Object.entries(CURRENCIES)) {
-    $('workshop').append(tint(el('h2', { className: 'group', textContent: `Costs ${name.toLowerCase()}` }), currency));
-    for (const upgrade of UPGRADES.filter((u) => u.currency === currency)) {
-      const level = el('span');
-      const button = el('button', { className: 'buy', type: 'button', onclick: () => actions.buy(upgrade.id) });
-      $('workshop').append(tint(el('div', { className: 'row' },
-        el('div', {}, el('h3', {}, upgrade.name, level), el('p', { textContent: upgrade.text })), button), currency));
-      upgradeRows.push({ upgrade, level, button });
-    }
-  }
-
-  const recipeRows = RECIPES.map((recipe) => {
-    const from = CURRENCIES[recipe.from].name.toLowerCase();
-    const to = CURRENCIES[recipe.to].name;
-    const make = (count) => {
-      const button = el('button', { className: 'buy', type: 'button', onclick: () => actions.convert(recipe.id, count) });
-      return { count, button };
-    };
-    const buttons = [make(1), make(10), make('max')];
-    $('exchange').append(tint(el('div', { className: 'row convert' },
-      el('h3', { textContent: to }),
-      el('p', { textContent: `${recipe.cost} ${from} make 1.` }),
-      el('div', { className: 'actions' }, ...buttons.map((b) => b.button))), recipe.to));
-    return { recipe, buttons };
+  const upgradeRows = GEMS.map((gem, i) => {
+    const upgrade = UPGRADES.find((u) => u.gem === i);
+    const level = el('span'), text = el('p'), held = el('b'), go = el('button', { className: 'go', type: 'button', textContent: 'Go', onclick: () => actions.goToGem(i) });
+    go.setAttribute('aria-label', `Go to ${gem.name}`);
+    const button = el('button', { className: 'buy', type: 'button', onclick: () => actions.buy(upgrade.id) });
+    const cost = el('p', { className: 'held' }, held, go);
+    const row = tint(el('div', { className: 'row' }, el('div', {}, el('h3', {}, upgrade.name, level), text, cost), button), i);
+    $('workshop').append(row);
+    return { gem: i, upgrade, row, level, text, held, cost, go, button };
   });
+
+  const picks = GEMS.map((gem, i) => {
+    const button = tint(el('button', { type: 'button', title: gem.name, onclick: () => actions.pickGem(i) }), i);
+    button.setAttribute('aria-label', gem.name);
+    return button;
+  });
+  const press = { name: el('h3'), text: el('p') };
+  press.buttons = [1, 10, 'max'].map((count) => ({
+    count, button: el('button', { className: 'buy', type: 'button', onclick: () => actions.convert(picked, count) }),
+  }));
+  press.row = el('div', { className: 'row convert' }, press.name, press.text,
+    el('div', { className: 'actions' }, ...press.buttons.map((b) => b.button)));
+  $('exchange').append(el('div', { className: 'picker' }, ...picks), press.row);
 
   const relicRows = RELICS.map((relic) => {
-    const costs = relic.gems.map((gem) => {
+    const costs = relic.gems.map((gem, i) => {
       const amount = el('b');
-      const node = el('li', { className: 'essence' }, `${GEMS[gem].name} `, el('small', { textContent: `stage ${gem + 1}` }), amount);
-      node.style.setProperty('--hue', GEMS[gem].hue);
-      return { gem, node, amount };
+      return { gem, cost: relic.price[i], amount, node: tint(el('li', {}, `${GEMS[gem].name} crystals`, amount), gem) };
     });
-    const mined = Object.entries(relic.price).map(([currency, cost]) => {
-      const amount = el('b');
-      return { currency, cost, amount, node: tint(el('li', {}, CURRENCIES[currency].name, amount), currency) };
-    });
-    const price = el('ul', { className: 'price' }, ...costs.map((c) => c.node), ...mined.map((m) => m.node));
+    const price = el('ul', { className: 'price' }, ...costs.map((c) => c.node));
+    const asleep = el('p', { textContent: 'Needs the drones with you.', hidden: true });
     const button = el('button', { className: 'buy', type: 'button',
       onclick: () => (button.dataset.owned ? actions.toggleRelic(relic.id) : actions.craft(relic.id)) });
-    const row = tint(el('div', { className: 'row relic' },
-      relicIcon(relic), el('div', {}, el('h3', {}, relic.name, el('span', { className: 'tag', textContent: 'Equipped' })), el('p', { textContent: relic.text })), button, price), 'prism');
+    const row = el('div', { className: 'row relic' },
+      relicIcon(relic), el('div', {}, el('h3', {}, relic.name, el('span', { className: 'tag', textContent: 'Equipped' })), el('p', { textContent: relic.text }), asleep), button, price);
+    row.style.setProperty('--c', '#f27fa5');
     row.style.setProperty('--relic', relic.hue);
     $('relic-list').append(row);
-    return { relic, row, costs, mined, price, button };
+    return { relic, row, costs, price, asleep, button };
   });
-
-  const tally = GEMS.map((gem, i) => {
-    const count = el('b');
-    const cell = el('li', { title: gem.name }, count, el('small', { textContent: `Stage ${i + 1}` }));
-    cell.style.setProperty('--hue', gem.hue);
-    $('essence-tally').append(cell);
-    return { cell, count };
-  });
-
-  /** The current gem's essence, beside the stage number. It hops when one is found. */
-  let shownEssence = {};
-  function updateEssence(state) {
-    const gem = gemIndex(state.stage);
-    const held = state.essence[gem];
-    if (shownEssence.gem === gem && held > shownEssence.held && !calmQuery.matches) {
-      $('gem-essence').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.6)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out' });
-    }
-    shownEssence = { gem, held };
-    const relic = RELICS.find((r) => r.gems.includes(gem));
-    const needed = !state.relics[relic.id]; // once the relic is made there is no target
-    setText($('gem-essence'), needed ? `${held} / ${relic.essence}` : String(held));
-    $('gem-essence').classList.toggle('met', needed && held >= relic.essence);
-    $('gem-essence').style.setProperty('--hue', GEMS[gem].hue);
-    const label = `${GEMS[gem].name} essence: ${held}${needed ? ` of ${relic.essence} for ${relic.name}` : ''}`;
-    if ($('gem-essence').title !== label) {
-      $('gem-essence').title = label;
-      $('gem-essence').setAttribute('aria-label', label);
-    }
-    tally.forEach(({ cell, count }, i) => {
-      setText(count, formatNumber(state.essence[i]));
-      cell.classList.toggle('none', state.essence[i] === 0);
-    });
-  }
 
   const sockets = Array.from({ length: RELIC_SLOTS }, () => el('span', { className: 'socket' }));
   $('relic-sockets').append(...sockets);
@@ -130,11 +98,12 @@ export function createUi(actions) {
       socket.replaceChildren(...(id ? [relicIcon(RELICS.find((relic) => relic.id === id))] : []));
     });
     setText($('relic-slots'), `${used} of ${RELIC_SLOTS} slots in use`);
-    for (const { relic, row, costs, mined, price, button } of relicRows) {
+    for (const { relic, row, costs, price, asleep, button } of relicRows) {
       const owned = state.relics[relic.id];
       const equipped = state.equipped.includes(relic.id);
       row.classList.toggle('equipped', equipped);
       price.hidden = owned;
+      asleep.hidden = !equipped || !NEEDS_DRONES.includes(relic.id) || dronesAt(state, state.gem);
       button.dataset.owned = owned ? '1' : '';
       const full = owned && !equipped && used >= RELIC_SLOTS;
       const text = !owned ? 'Craft' : equipped ? 'Take off' : full ? 'Slots full' : 'Equip';
@@ -142,13 +111,10 @@ export function createUi(actions) {
       button.disabled = owned ? full : !canCraft(state, relic);
       button.setAttribute('aria-label', `${text}: ${relic.name}`);
       if (owned) continue;
-      for (const { gem, node, amount } of costs) {
-        setText(amount, `${state.essence[gem]} / ${relic.essence}`);
-        node.classList.toggle('met', state.essence[gem] >= relic.essence);
-      }
-      for (const { currency, cost, node, amount } of mined) {
-        setText(amount, `${formatNumber(state.wallet[currency])} / ${formatNumber(cost)}`);
-        node.classList.toggle('met', state.wallet[currency] >= cost);
+      for (const { gem, cost, node, amount } of costs) {
+        const held = state.gems[gem].crystal;
+        setText(amount, `${formatNumber(held)} / ${formatNumber(cost)}`);
+        node.classList.toggle('met', held >= cost);
       }
     }
     $('tab-relics').classList.toggle('ready', RELICS.some((relic) => canCraft(state, relic)));
@@ -166,9 +132,10 @@ export function createUi(actions) {
   }
 
   const GEM_LABEL = $('scene').getAttribute('aria-label');
-  /** Swap what surrounds the canvas: the gem's bars, or nothing for the machine. */
-  function setView(view) {
+  /** Swap what surrounds the canvas: the gem's bars, or nothing for the machine, which presses `gem`. */
+  function setView(view, gem) {
     const machine = view === 'exchange';
+    picked = machine ? gem : null;
     document.querySelector('.mine').classList.toggle('machine', machine);
     $('scene').setAttribute('aria-label', machine ? 'Converter machine. Use the Exchange buttons to convert.' : GEM_LABEL);
   }
@@ -183,36 +150,53 @@ export function createUi(actions) {
     });
   });
 
-  $('prev').onclick = () => actions.goToStage(-1, true);
-  $('next').onclick = () => actions.goToStage(1, true);
+  $('prev').onclick = () => actions.changeLevel(-1);
+  $('next').onclick = () => actions.changeLevel(1);
+  $('recall').onclick = () => actions.sendDrones(null);
   $('mute').onclick = actions.toggleMute;
   $('collection').onclick = actions.openCollection;
   $('reset').onclick = actions.reset;
 
-  let listed = 0;
-  const stageEssence = [];
-  function updateStageList(state) {
-    for (; listed < state.unlocked; listed++) {
-      const stage = listed + 1;
-      const gem = gemInfo(stage);
-      const trait = gemTrait(stage);
-      const essence = el('span');
-      const button = el('button', { type: 'button', onclick: () => actions.goToStage(stage) },
-        el('span', {}, `${stage}. ${gem.name}`, el('em', {}, essence, ...(trait ? [el('span', { className: 'trait', textContent: trait.name, title: trait.text })] : []))),
-        el('small', { textContent: `${formatNumber(stageHp(stage))} health, x${stageYield(stage).toFixed(1)} shards` }));
-      button.style.setProperty('--hue', gem.hue);
-      $('stage-list').prepend(button);
-      stageEssence.push({ gem: gemIndex(stage), node: essence });
+  const gemRows = GEMS.map((gem, i) => {
+    const upgrade = UPGRADES.find((u) => u.gem === i);
+    const level = el('span'), held = el('p', { className: 'held' }), here = el('span', { textContent: 'You are here' });
+    const visit = el('button', { className: 'go visit', type: 'button', textContent: 'Go', onclick: () => actions.goToGem(i) });
+    const send = el('button', { className: 'go', type: 'button', onclick: () => actions.sendDrones(send.dataset.recall ? null : i) });
+    visit.setAttribute('aria-label', `Go to ${gem.name}`);
+    const rules = gemTrait(i, 1);
+    const trait = rules ? [el('span', { className: 'trait', textContent: rules.name, title: rules.text })] : [];
+    const row = tint(el('div', { className: 'row gem-row' }, el('div', {}, el('h3', {}, gem.name, level, ...trait),
+      el('p', { textContent: `Pays for ${upgrade.name}` }), held, el('div', { className: 'actions' }, here, visit, send))), i);
+    $('gem-list').append(row);
+    return { gem: i, row, level, held, here, visit, send };
+  });
+
+  function updateGems(state) {
+    let anyFresh = false;
+    for (const { gem, row, level, held, here, visit, send } of gemRows) {
+      const open = gem < state.open, current = gem === state.gem, away = state.drones === gem;
+      const { shard, crystal, best, level: now } = state.gems[gem];
+      const fresh = open && !current && gem > 0 && best === 0 && !state.upgrades[UPGRADES.find((u) => u.gem === gem).id];
+      anyFresh ||= fresh;
+      row.classList.toggle('locked', !open);
+      row.classList.toggle('fresh', fresh);
+      row.setAttribute('aria-current', String(current));
+      setText(level, open ? `Level ${now}` : 'Locked');
+      setText(held, open ? `${formatNumber(shard)} shards, ${formatNumber(crystal)} crystals` : UNLOCKS(gem));
+      here.hidden = !current;
+      visit.hidden = !open || current;
+      // Drones already follow the player, so there is nothing to send to this gem.
+      send.hidden = !open || !state.upgrades.drone || (current && !away);
+      send.dataset.recall = away ? '1' : '';
+      setText(send, away ? 'Drones here: recall' : 'Send drones');
+      send.setAttribute('aria-label', away ? `Recall drones from ${GEMS[gem].name}` : `Send drones to ${GEMS[gem].name}`);
     }
-    for (const { gem, node } of stageEssence) setText(node, `${state.essence[gem]} essence`);
-    [...$('stage-list').children].forEach((button, i) => {
-      button.setAttribute('aria-current', String(state.unlocked - i === state.stage));
-    });
+    $('tab-gems').classList.toggle('ready', anyFresh);
   }
 
   /** The gem's trait and, on a Volatile gem, how long is left to earn its bonus. */
   function updateTrait(state) {
-    const trait = gemTrait(state.stage);
+    const trait = gemTrait(state.gem, state.gems[state.gem].level);
     $('gem-trait').hidden = $('trait-text').hidden = !trait;
     $('fuse').hidden = !trait?.seconds;
     if (!trait) return;
@@ -234,7 +218,9 @@ export function createUi(actions) {
     const share = state.hp / max;
     $('health-fill').style.transform = `scaleX(${share})`;
     setText($('health-text'), `${formatNumber(Math.ceil(state.hp))} / ${formatNumber(max)}`);
-    for (const id in walletCells) setText(walletCells[id], formatNumber(state.wallet[id]));
+    const gem = picked ?? state.gem;
+    if (gem !== walletGem) tint($('wallet'), walletGem = gem);
+    for (const id in walletCells) setText(walletCells[id], formatNumber(state.gems[gem][id]));
     updateTrait(state);
 
     $('combo').hidden = state.combo === 0;
@@ -247,16 +233,19 @@ export function createUi(actions) {
   }
 
   function updateSlow(state) {
-    const gem = gemInfo(state.stage);
-    setText($('stage-number'), `Stage ${state.stage}`);
+    const gem = GEMS[state.gem];
+    const { level: mining } = state.gems[state.gem];
+    setText($('level'), `Level ${mining}`);
     setText($('gem-name'), gem.name);
     $('gem-trait').parentNode.style.setProperty('--hue', gem.hue);
     $('fuse').style.setProperty('--hue', gem.hue);
     $('health').style.setProperty('--hue', gem.hue);
     $('health').setAttribute('aria-valuenow', String(Math.round((state.hp / maxHp(state)) * 100)));
-    $('prev').disabled = state.stage === 1;
-    $('next').disabled = state.stage >= state.unlocked;
-    $('next').classList.toggle('ready', state.stage < state.unlocked);
+    $('prev').disabled = mining === 1;
+    $('next').disabled = mining >= topLevel(state, state.gem);
+    $('next').classList.toggle('ready', mining < topLevel(state, state.gem));
+    $('away').hidden = dronesAt(state, state.gem);
+    if (state.drones !== null) setText($('away-text'), `Drones: at ${GEMS[state.drones].name}`);
     $('hint').hidden = state.broken > 0 || state.combo > 0;
     // A find being revealed is not in the drawer yet.
     const finds = state.finds.filter(Boolean);
@@ -265,26 +254,44 @@ export function createUi(actions) {
     setText($('mute'), state.muted ? 'Sound off' : 'Sound on');
     $('mute').setAttribute('aria-pressed', String(state.muted));
 
-    for (const { upgrade, level, button } of upgradeRows) {
-      const owned = state.upgrades[upgrade.id];
-      const maxed = owned >= upgrade.max;
-      const cost = upgradeCost(upgrade, owned);
-      setText(level, `Level ${owned}`);
-      setText(button, maxed ? 'Max' : formatNumber(cost));
-      button.disabled = maxed || state.wallet[upgrade.currency] < cost;
-      button.setAttribute('aria-label', maxed ? `${upgrade.name} is at maximum` : `Buy ${upgrade.name} for ${formatNumber(cost)} ${CURRENCIES[upgrade.currency].name}`);
+    for (const { gem: at, upgrade, row, level, text, held, cost, go, button } of upgradeRows) {
+      const open = at < state.open;
+      row.classList.toggle('locked', !open);
+      button.hidden = cost.hidden = !open;
+      setText(level, open ? `Level ${state.upgrades[upgrade.id]}` : 'Locked');
+      setText(text, open ? upgrade.text : `${upgrade.text} ${UNLOCKS(at)}`);
+      if (!open) { row.classList.remove('ready'); continue; }
+      const { currency, amount } = upgradeCost(upgrade, state.upgrades[upgrade.id]);
+      const have = state.gems[at][currency];
+      const met = have >= amount;
+      const unit = currency === 'crystal' ? 'crystals' : 'shards';
+      row.classList.toggle('ready', met);
+      button.disabled = !met;
+      setText(button, formatNumber(amount));
+      button.setAttribute('aria-label', `Buy ${upgrade.name} for ${formatNumber(amount)} ${GEMS[at].name} ${unit}`);
+      const advice = currency === 'crystal' && !met ? '. Big jump: make crystals on the Exchange tab' : currency === 'crystal' ? '. Big jump' : '';
+      setText(held, `${formatNumber(have)} / ${formatNumber(amount)} ${GEMS[at].name} ${unit}${advice}`);
+      held.classList.toggle('met', met);
+      go.hidden = at === state.gem;
     }
-    for (const { recipe, buttons } of recipeRows) {
-      const most = maxConvert(state, recipe);
-      for (const { count, button } of buttons) {
+    if (picked !== null) {
+      const { shard, crystal } = state.gems[picked];
+      const most = maxConvert(state, picked);
+      tint(press.row, picked);
+      setText(press.name, `${GEMS[picked].name} crystals`);
+      setText(press.text, `${CRYSTAL_COST} shards make 1. You have ${formatNumber(shard)} shards and ${formatNumber(crystal)} crystals.`);
+      for (const { count, button } of press.buttons) {
         setText(button, count === 'max' ? `Max (${formatNumber(most)})` : `Make ${count}`);
         button.disabled = most < (count === 'max' ? 1 : count);
       }
+      picks.forEach((button, i) => {
+        button.disabled = i >= state.open;
+        button.setAttribute('aria-pressed', String(i === picked));
+      });
     }
     $('surfaced-below').hidden = !state.reveal;
-    updateEssence(state);
     updateRelics(state);
-    updateStageList(state);
+    updateGems(state);
   }
 
   let toastTimer;
@@ -295,27 +302,21 @@ export function createUi(actions) {
     toastTimer = setTimeout(() => $('toast').classList.remove('show'), seconds * 1000);
   }
 
-  function clearStages() {
-    $('stage-list').replaceChildren();
-    stageEssence.length = 0;
-    listed = 0;
-  }
-
   /** The Collection button lights up as a find reaches it. */
   function landFind() {
     if (calmQuery.matches) return;
     $('collection').animate([{ transform: 'scale(1.35)', background: '#ece7d8', color: '#121a1a' }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-out' });
   }
 
-  /** A currency's total jumps as a new crystal reaches it. */
-  function landCurrency(id) {
-    if (calmQuery.matches) return;
-    walletCells[id].animate([{ transform: 'scale(1.2)', filter: 'brightness(1.6)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+  /** The crystal total jumps as a new one reaches it, if that gem is still shown. */
+  function landCrystal(gem) {
+    if (calmQuery.matches || gem !== walletGem) return;
+    walletCells.crystal.animate([{ transform: 'scale(1.2)', filter: 'brightness(1.6)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
   }
 
   return {
-    landCurrency, setView, walletCells,
+    landCrystal, setView, walletCells,
     openTab(id) { selectTab($(`tab-${id}`)); },
-    landFind, updateFast, updateSlow, toast, clearStages,
+    landFind, updateFast, updateSlow, toast,
   };
 }

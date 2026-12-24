@@ -42,7 +42,7 @@ test('a repeat click adds to the order without delaying it', () => {
   assert.ok(strike.at + 0.5 <= alone.at + 0.05);
 });
 
-test('an order for the other currency waits its turn', () => {
+test('an order for another gem waits its turn', () => {
   let run = start(null, crystal(2, 'pulse'));
   run = start(run, prism(1, 'pulse'));
   run = start(run, prism(1, 'surge'));

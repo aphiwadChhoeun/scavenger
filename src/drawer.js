@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { GEMS } from './config.js';
 import { formatOrdinal } from './format.js';
-import { huntStage } from './game.js';
+import { huntLevel } from './game.js';
 import { buildGem } from './gems.js';
 import { OBJECTS } from './objects.js';
 import { createStone } from './stone.js';
@@ -55,7 +55,7 @@ export function createDrawer({ onHunt, onClose }) {
   let picked = 0;
   let waiting = null; // a gem whose find has broken free but not been shown yet
   let shown = ''; // what the text was last built from
-  let huntTo = null;
+  let huntTo = null; // the level to hunt at
   const stones = []; // { stone, scene } for each find
 
   const spaces = GEMS.map((gem, i) => {
@@ -70,9 +70,9 @@ export function createDrawer({ onHunt, onClose }) {
 
   $('drawer-close').onclick = () => dialog.close();
   $('hunt').onclick = () => {
-    const stage = huntTo;
+    const level = huntTo;
     dialog.close();
-    onHunt(stage);
+    onHunt(picked, level);
   };
   dialog.addEventListener('close', onClose);
 
@@ -85,36 +85,34 @@ export function createDrawer({ onHunt, onClose }) {
     if (find) {
       facts.push(`${OBJECTS[picked].name}, sealed inside`);
       const date = find.date && new Date(find.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-      facts.push(`Found on stage ${find.stage}${date ? `, ${date}` : ''}`);
+      facts.push(`Found at level ${find.level}${date ? `, ${date}` : ''}`);
       if (find.broken) facts.push(`The ${formatOrdinal(find.broken)} gem you broke`);
     } else {
-      const stages = [];
-      for (let stage = picked + 1; stage <= state.unlocked; stage += GEMS.length) stages.push(stage);
       facts.push('Not found yet');
-      facts.push(`Something may be hidden in this gem. Mine it on stage ${stages.join(' or ')}, and watch the colour of its cracks.`);
-      if (waiting === null) huntTo = huntStage(state, picked);
+      facts.push(`Something may be hidden in this gem. Mine it at any level, and watch the colour of its cracks.`);
+      if (waiting === null) huntTo = huntLevel(state, picked);
     }
     $('find-name').textContent = GEMS[picked].name;
     $('find-facts').replaceChildren(...facts.map((text) => el('p', { textContent: text })));
     $('hunt').hidden = huntTo === null;
-    $('hunt').textContent = huntTo === state.stage ? 'Keep mining' : `Go to stage ${huntTo}`;
+    $('hunt').textContent = picked === state.gem && huntTo === state.gems[picked].level ? 'Keep mining' : `Mine it at level ${huntTo}`;
   }
 
-  /** Rebuild the parts that only change with a find, a new stage or a click. */
+  /** Rebuild the parts that only change with a find, a new gem or a click. */
   function refresh(state) {
-    const key = JSON.stringify([picked, waiting, state.stage, state.unlocked, state.finds]);
+    const key = JSON.stringify([picked, waiting, state.gem, state.gems[picked].level, huntLevel(state, picked), state.open, state.finds]);
     if (key === shown) return false;
     shown = key;
     let count = 0;
     spaces.forEach(({ button, label }, i) => {
       const found = isFound(state, i);
-      const reached = i < state.unlocked;
+      const reached = i < state.open;
       if (found) count += 1;
       button.classList.toggle('found', found);
       button.disabled = !reached;
       button.setAttribute('aria-pressed', String(i === picked));
-      button.setAttribute('aria-label', !reached ? `Empty space. Reach stage ${i + 1}` : `${GEMS[i].name}, ${found ? 'found' : 'missing'}`);
-      label.textContent = reached ? GEMS[i].name : `Reach stage ${i + 1}`;
+      button.setAttribute('aria-label', !reached ? `Empty space. Open ${GEMS[i].name} first` : `${GEMS[i].name}, ${found ? 'found' : 'missing'}`);
+      label.textContent = reached ? GEMS[i].name : 'Locked gem';
       if (found && !stones[i]) {
         const stone = createStone(i);
         const scene = new THREE.Scene();
@@ -143,7 +141,7 @@ export function createDrawer({ onHunt, onClose }) {
     if (!size) return;
     if (!stones[gem]) {
       if (!cleared && !changed) return;
-      if (gem < state.unlocked) drawHollow(canvas, gem);
+      if (gem < state.open) drawHollow(canvas, gem);
       else canvas.getContext('2d').clearRect(0, 0, size, size);
       return;
     }
@@ -169,7 +167,7 @@ export function createDrawer({ onHunt, onClose }) {
       }
       // Start on the newest find, or else the gem being mined.
       const newest = state.finds.findIndex((find, i) => find && !find.seen && i !== waiting);
-      picked = newest >= 0 ? newest : (state.stage - 1) % GEMS.length;
+      picked = newest >= 0 ? newest : state.gem;
       shown = '';
       dialog.showModal();
       spaces[picked].button.focus();

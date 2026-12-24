@@ -20,10 +20,10 @@
           <button id="mute" class="quiet" type="button" aria-pressed="false">Sound on</button>
         </div>
       </div>
-      <div class="stage">
-        <button id="prev" class="step" type="button" aria-label="Previous stage">‹</button>
-        <div class="stage-name"><div class="stage-line"><span id="stage-number"></span><span id="gem-essence" class="gem-essence" role="img"></span></div><strong id="gem-name"></strong><span id="gem-trait" class="trait"></span></div>
-        <button id="next" class="step" type="button" aria-label="Next stage">›</button>
+      <div class="mined">
+        <button id="prev" class="step" type="button" aria-label="Previous level">‹</button>
+        <div class="mined-name"><div id="level" class="level"></div><strong id="gem-name"></strong><span id="gem-trait" class="trait"></span></div>
+        <button id="next" class="step" type="button" aria-label="Next level">›</button>
       </div>
       <div class="health" id="health" role="progressbar" aria-label="Gem health" aria-valuemin="0" aria-valuemax="100">
         <div id="health-fill"></div><span id="health-text"></span>
@@ -31,6 +31,7 @@
       <div class="trait-note"><div id="fuse"><i id="fuse-fill"></i></div><p id="trait-text"></p></div>
     </header>
     <div id="combo" class="combo" hidden><strong id="combo-count"></strong><span id="combo-bonus"></span><i id="combo-timer"></i></div>
+    <div id="away" class="away" hidden><span id="away-text"></span><button id="recall" class="quiet" type="button">Recall</button></div>
     <p id="hint" class="hint">Tap the gem. Hit the glowing cracks for big damage.</p>
     <div id="toast" class="toast" role="status"></div>
   </main>
@@ -40,7 +41,7 @@
       <button role="tab" id="tab-workshop" aria-controls="workshop" aria-selected="true" type="button">Workshop</button>
       <button role="tab" id="tab-exchange" aria-controls="exchange" aria-selected="false" tabindex="-1" type="button">Exchange</button>
       <button role="tab" id="tab-relics" aria-controls="relics" aria-selected="false" tabindex="-1" type="button">Relics</button>
-      <button role="tab" id="tab-stages" aria-controls="stages" aria-selected="false" tabindex="-1" type="button">Stages</button>
+      <button role="tab" id="tab-gems" aria-controls="gems" aria-selected="false" tabindex="-1" type="button">Gems</button>
     </div>
     <section role="tabpanel" id="workshop" aria-labelledby="tab-workshop"></section>
     <section role="tabpanel" id="exchange" aria-labelledby="tab-exchange" hidden>
@@ -49,14 +50,11 @@
     <section role="tabpanel" id="relics" aria-labelledby="tab-relics" hidden>
       <h2 class="group" id="relic-slots"></h2>
       <div id="relic-sockets" class="sockets" aria-hidden="true"></div>
-      <p class="note">Each gem you break can drop its own essence. Swapping relics is free.</p>
-      <h2 class="group">Essence collected</h2>
-      <ul id="essence-tally" class="tally"></ul>
-      <h2 class="group">Relics</h2>
+      <p class="note">Relics are made from the crystals of two gems. Swapping them is free.</p>
       <div id="relic-list"></div>
     </section>
-    <section role="tabpanel" id="stages" aria-labelledby="tab-stages" hidden>
-      <div id="stage-list" class="stage-list"></div>
+    <section role="tabpanel" id="gems" aria-labelledby="tab-gems" hidden>
+      <div id="gem-list"></div>
       <button id="reset" class="quiet danger" type="button">Erase progress</button>
     </section>
   </aside>
