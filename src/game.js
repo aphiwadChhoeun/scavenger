@@ -1,35 +1,33 @@
 // Game rules only: no DOM, no canvas, no clock. Actions change `state` and
 // return events describing what happened, which the scene and UI react to.
 import {
-  STAGE, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO, BASE_CRIT,
-  OFFLINE, CURRENCIES, RECIPES, UPGRADES, GEMS, TRAITS, DROPS, HUNT, RELICS, RELIC_RULES, RELIC_SLOTS,
+  HEALTH, PAY_GROWTH, OPEN_LEVEL, CRYSTAL_COST, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO,
+  BASE_CRIT, OFFLINE, UPGRADES, GEMS, TRAITS, HUNT, RELICS, RELIC_RULES, RELIC_SLOTS,
 } from './config.js';
 
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
 
-export const stageHp = (stage) => Math.round(STAGE.baseHp * STAGE.hpGrowth ** (stage - 1));
+// Gems are positions in GEMS, from 0. Levels start at 1.
+export const levelHp = (gem, level) => Math.round(HEALTH.base * HEALTH.gemGrowth ** gem * HEALTH.levelGrowth ** (level - 1));
+export const levelPay = (level) => PAY_GROWTH ** (level - 1);
+/** The highest level of a gem the player can mine: one above the best they have broken. */
+export const topLevel = (state, gem) => state.gems[gem].best + 1;
 /** The current gem's full health. A gem hiding a find may have more than usual. */
-export const maxHp = (state) => state.held ?? stageHp(state.stage);
-export const stageYield = (stage) => STAGE.yieldGrowth ** (stage - 1);
+export const maxHp = (state) => state.held ?? levelHp(state.gem, state.gems[state.gem].level);
 
-/** Which of the ten gems a stage has, and so which essence it drops. */
-export const gemIndex = (stage) => (stage - 1) % GEMS.length;
-
-/** The rules of this gem's trait, or null if it has none. */
-export const gemTrait = (stage) => TRAITS[GEMS[gemIndex(stage)].trait] ?? null;
-
-export function gemInfo(stage) {
-  const gem = GEMS[gemIndex(stage)];
-  const lap = Math.floor((stage - 1) / GEMS.length);
-  return { ...gem, name: lap ? `${gem.name} +${lap}` : gem.name };
-}
+/** The rules of a gem's trait, or null if it has none. They do not depend on the level yet. */
+export const gemTrait = (gem, level) => TRAITS[GEMS[gem].trait] ?? null;
+const traitNow = (state) => gemTrait(state.gem, state.gems[state.gem].level);
 
 export function newState(now = 0) {
   return {
     version: SAVE_VERSION,
-    stage: 1,
-    unlocked: 1,
-    hp: stageHp(1),
+    gem: 0, // the one being mined
+    open: 1, // how many gems are open, in order
+    // `best` is the highest level broken, or 0.
+    gems: GEMS.map(() => ({ level: 1, best: 0, shard: 0, crystal: 0 })),
+    drones: null, // the gem they were sent to, or null while they follow the player
+    hp: levelHp(0, 1),
     fracture: 0,
     respawn: 0,
     reveal: false, // whether that wait is for a find being shown
@@ -38,10 +36,7 @@ export function newState(now = 0) {
     combo: 0,
     comboTimer: 0,
     droneTimer: 0,
-    wallet: Object.fromEntries(Object.keys(CURRENCIES).map((id) => [id, 0])),
     upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, 0])),
-    essence: GEMS.map(() => 0),
-    dry: GEMS.map(() => 0), // breaks of each gem since it last dropped essence
     finds: GEMS.map(() => null), // the rare find from each gem, once found
     hiding: GEMS.map(() => false), // gems whose next copy holds a find
     sinceRoll: 0, // hunting time since the last roll
@@ -81,7 +76,7 @@ export function derive(state) {
     droneDamage, // one volley from every drone
     droneRate, // volleys per second
     dps: droneDamage * droneRate,
-    shardRate: stageYield(state.stage) * (1 + 0.25 * u.veins),
+    shardRate: levelPay(state.gems[state.gem].level) * (1 + 0.25 * u.veins),
     offlineSeconds: (OFFLINE.baseHours + 2 * u.nightshift) * 3600,
   };
 }
@@ -90,27 +85,27 @@ export function derive(state) {
  * Damage per second from a typical player with these upgrades and relics,
  * holding half of the maximum combo. Used to size gems, not to deal damage.
  */
-export function strength(state, stage = state.stage) {
+export function strength(state, gem = state.gem, level = state.gems[gem].level) {
   const glass = has(state, 'glass'); // its combo rarely lasts
   const combo = glass ? 0 : Math.round(derive(state).comboMax / 2);
-  const stats = derive({ ...state, stage, combo });
-  const { tap: tapScale = 1, drone: droneScale = 1 } = gemTrait(stage) ?? {};
+  const stats = derive({ ...state, combo });
+  const { tap: tapScale = 1, drone: droneScale = 1 } = gemTrait(gem, level) ?? {};
   const tap = stats.tapDamage * stats.comboBonus * tapScale;
   const perTap = (1 - HUNT.weakShare) + HUNT.weakShare * stats.crit
     + (has(state, 'storm') ? stats.crit / RELIC_RULES.stormTaps : 0);
   return HUNT.tapsPerSecond * tap * perTap + stats.dps * droneScale;
 }
 
-function dealDamage(state, damage, stats, random) {
+function dealDamage(state, damage, stats) {
   const fullHp = maxHp(state);
-  const trait = gemTrait(state.stage);
+  const trait = traitNow(state);
   if (trait?.seconds && state.fuse === null) state.fuse = trait.seconds;
   const untouched = state.hp === fullHp;
   const dealt = Math.min(damage, state.hp);
   state.hp -= dealt;
   let shards = dealt * stats.shardRate;
   const events = [];
-  if (untouched && state.hiding[gemIndex(state.stage)]) events.push({ type: 'leak' });
+  if (untouched && state.hiding[state.gem]) events.push({ type: 'leak' });
 
   while (state.fracture < FRACTURES.length && state.hp <= fullHp * FRACTURES[state.fracture]) {
     state.fracture += 1;
@@ -124,34 +119,37 @@ function dealDamage(state, damage, stats, random) {
     shards += bonus;
     state.broken += 1;
     state.respawn = RESPAWN_SECONDS;
-    const unlockedNext = state.stage === state.unlocked;
-    if (unlockedNext) state.unlocked += 1;
-    events.push({ type: 'break', shards: bonus, unlockedNext, quick });
-    events.push(...dropEssence(state, unlockedNext, random));
-    events.push(...recordFind(state));
+    const { level } = state.gems[state.gem];
+    events.push({ type: 'break', shards: bonus, quick, ...climb(state) });
+    events.push(...recordFind(state, level));
   }
-  state.wallet.shard += shards;
+  state.gems[state.gem].shard += shards;
   return { shards, events };
 }
 
+/**
+ * A first break brings the next level, and may open the next gem. The level
+ * changes now, not when the gem arrives, so closing the game cannot lose it.
+ */
+function climb(state) {
+  const mined = state.gems[state.gem];
+  if (mined.level <= mined.best) return { newLevel: false, opened: null };
+  mined.best = mined.level;
+  mined.level += 1;
+  const opens = state.gem === state.open - 1 && mined.best >= OPEN_LEVEL && state.open < GEMS.length;
+  if (opens) state.open += 1;
+  return { newLevel: true, opened: opens ? state.open - 1 : null };
+}
+
 /** The find is safe from here on; `main.js` adds the date. */
-function recordFind(state) {
-  const gem = gemIndex(state.stage);
+function recordFind(state, level) {
+  const { gem } = state;
   if (!state.hiding[gem]) return [];
   state.hiding[gem] = false;
-  state.finds[gem] = { stage: state.stage, broken: state.broken, date: null, seen: false };
+  state.finds[gem] = { level, broken: state.broken, date: null, seen: false };
   state.reveal = true;
   state.respawn = HUNT.revealSeconds;
   return [{ type: 'find', gem }];
-}
-
-function dropEssence(state, certain, random) {
-  const gem = gemIndex(state.stage);
-  state.dry[gem] += 1;
-  if (!certain && state.dry[gem] < DROPS.guarantee && random() >= DROPS.chance) return [];
-  state.dry[gem] = 0;
-  state.essence[gem] += 1;
-  return [{ type: 'essence', gem, total: state.essence[gem] }];
 }
 
 function addCombo(state, count) {
@@ -160,7 +158,7 @@ function addCombo(state, count) {
   state.comboTimer = comboWindow;
 }
 
-export function tap(state, { weak = false, random = Math.random } = {}) {
+export function tap(state, { weak = false } = {}) {
   const paused = state.idle >= HUNT.skipPause; // or else the player is still mining
   state.idle = 0;
   if (state.reveal && paused && HUNT.revealSeconds - state.respawn >= HUNT.skipAfter) {
@@ -169,26 +167,26 @@ export function tap(state, { weak = false, random = Math.random } = {}) {
   if (state.respawn > 0) return [];
   state.tapped = true;
   if (!weak && has(state, 'glass')) state.combo = 0;
-  const events = strike(state, weak ? 'weak' : 'normal', random);
+  const events = strike(state, weak ? 'weak' : 'normal');
   if (has(state, 'storm')) {
     state.taps += 1;
     // If the tap broke the gem, the lightning waits for the next one.
     if (state.taps >= RELIC_RULES.stormTaps && state.respawn <= 0) {
       state.taps = 0;
-      events.push(...strike(state, 'lightning', random));
+      events.push(...strike(state, 'lightning'));
     }
   }
   return events;
 }
 
 /** One hit by the player. Lightning counts as hitting the weak point. */
-function strike(state, kind, random) {
+function strike(state, kind) {
   const weak = kind !== 'normal';
   if (weak) addCombo(state, 1);
   const stats = derive(state);
-  const scale = gemTrait(state.stage)?.tap ?? 1;
+  const scale = traitNow(state)?.tap ?? 1;
   const damage = stats.tapDamage * stats.comboBonus * (weak ? stats.crit : 1) * scale;
-  const { shards, events } = dealDamage(state, damage, stats, random);
+  const { shards, events } = dealDamage(state, damage, stats);
   const type = kind === 'lightning' ? 'lightning' : 'tap';
   return [{ type, weak, damage, scale, shards, combo: state.combo }, ...events];
 }
@@ -217,9 +215,9 @@ export function tick(state, dt, random = Math.random) {
   state.droneTimer -= volleys;
   if (has(state, 'hive')) addCombo(state, volleys);
   const stats = derive(state);
-  const scale = gemTrait(state.stage)?.drone ?? 1;
+  const scale = traitNow(state)?.drone ?? 1;
   const damage = stats.droneDamage * volleys * scale;
-  const { shards, events } = dealDamage(state, damage, stats, random);
+  const { shards, events } = dealDamage(state, damage, stats);
   return [{ type: 'drone', damage, scale, shards }, ...events];
 }
 
@@ -238,7 +236,7 @@ const isMissing = (state, gem) => !state.finds[gem] && !state.hiding[gem];
 
 /** The clock runs while an active player mines a gem whose find is missing. */
 function runHunt(state, dt) {
-  if (state.idle < HUNT.idleSeconds && isMissing(state, gemIndex(state.stage))) {
+  if (state.idle < HUNT.idleSeconds && isMissing(state, state.gem)) {
     state.sinceRoll += dt;
     state.sinceFind += dt;
   }
@@ -247,7 +245,7 @@ function runHunt(state, dt) {
 
 /** A gem appears, and may be hiding a find. */
 function arrive(state, random) {
-  const gem = gemIndex(state.stage);
+  const { gem } = state;
   if (isMissing(state, gem)) {
     const first = !state.finds.some(Boolean) && !state.hiding.some(Boolean);
     const { average, limit } = first ? HUNT.first : HUNT.later;
@@ -263,9 +261,9 @@ function arrive(state, random) {
 
 /** Without this, a gem the player has outgrown would break before its cracks showed. */
 function heldHp(state) {
-  if (!state.hiding[gemIndex(state.stage)]) return null;
+  if (!state.hiding[state.gem]) return null;
   const hp = Math.round(strength(state) * HUNT.holdSeconds);
-  return hp > stageHp(state.stage) ? hp : null;
+  return hp > levelHp(state.gem, state.gems[state.gem].level) ? hp : null;
 }
 
 function resetGem(state) {
@@ -278,22 +276,33 @@ function resetGem(state) {
   state.tapped = false;
 }
 
-export function goToStage(state, stage, random = Math.random) {
-  if (!Number.isInteger(stage) || stage < 1 || stage > state.unlocked || stage === state.stage) return false;
-  state.stage = stage;
+const isOpen = (state, gem) => Number.isInteger(gem) && gem >= 0 && gem < state.open;
+
+export function goToGem(state, gem, random = Math.random) {
+  if (!isOpen(state, gem) || gem === state.gem) return false;
+  state.gem = gem;
+  arrive(state, random);
+  return true;
+}
+
+/** Mine another level of the current gem. */
+export function goToLevel(state, level, random = Math.random) {
+  const mined = state.gems[state.gem];
+  if (!Number.isInteger(level) || level < 1 || level > topLevel(state, state.gem) || level === mined.level) return false;
+  mined.level = level;
   arrive(state, random);
   return true;
 }
 
 /**
- * Where to hunt a gem: the toughest copy the player breaks within a minute, or
- * else the easiest. Null if they have not reached it.
+ * Where to hunt a gem: the toughest level the player breaks within a minute, or
+ * else the easiest. Null if the gem is locked.
  */
-export function huntStage(state, gem) {
-  let best = gem + 1;
-  if (best > state.unlocked) return null;
-  for (let stage = best; stage <= state.unlocked; stage += GEMS.length) {
-    if (stageHp(stage) <= strength(state, stage) * 60) best = stage;
+export function huntLevel(state, gem) {
+  if (!isOpen(state, gem)) return null;
+  let best = 1;
+  for (let level = 2; level <= topLevel(state, gem); level++) {
+    if (levelHp(gem, level) <= strength(state, gem, level) * 60) best = level;
   }
   return best;
 }
@@ -302,22 +311,23 @@ export const upgradeCost = (upgrade, level) => Math.ceil(upgrade.base * upgrade.
 
 export function buy(state, id) {
   const upgrade = UPGRADES.find((u) => u.id === id);
+  if (!upgrade || !isOpen(state, upgrade.gem)) return false;
   const level = state.upgrades[id];
-  if (!upgrade || level >= upgrade.max) return false;
   const cost = upgradeCost(upgrade, level);
-  if (state.wallet[upgrade.currency] < cost) return false;
-  state.wallet[upgrade.currency] -= cost;
+  const held = state.gems[upgrade.gem];
+  if (level >= upgrade.max || held.shard < cost) return false;
+  held.shard -= cost;
   state.upgrades[id] += 1;
   return true;
 }
 
-export const maxConvert = (state, recipe) => Math.floor(state.wallet[recipe.from] / recipe.cost);
+export const maxConvert = (state, gem) => Math.floor(state.gems[gem].shard / CRYSTAL_COST);
 
-export function convert(state, recipeId, count) {
-  const recipe = RECIPES.find((r) => r.id === recipeId);
-  if (!recipe || !Number.isInteger(count) || count < 1 || count > maxConvert(state, recipe)) return false;
-  state.wallet[recipe.from] -= count * recipe.cost;
-  state.wallet[recipe.to] += count;
+/** Press a gem's shards into crystals of the same gem. */
+export function convert(state, gem, count) {
+  if (!isOpen(state, gem) || !Number.isInteger(count) || count < 1 || count > maxConvert(state, gem)) return false;
+  state.gems[gem].shard -= count * CRYSTAL_COST;
+  state.gems[gem].crystal += count;
   return true;
 }
 
@@ -359,7 +369,7 @@ export function collectOffline(state, seconds) {
   const counted = Math.min(seconds, stats.offlineSeconds);
   const shards = Math.floor(stats.dps * counted * OFFLINE.efficiency * stats.shardRate);
   if (shards <= 0) return null;
-  state.wallet.shard += shards;
+  state.gems[state.gem].shard += shards;
   return { shards, seconds: counted, capped: seconds > counted };
 }
 
@@ -375,8 +385,18 @@ export function markSeen(state) {
 }
 
 function readFind(raw, amount) {
-  if (!Number.isInteger(raw?.stage) || raw.stage < 1) return null;
-  return { stage: raw.stage, broken: Math.floor(amount(raw.broken)), date: amount(raw.date, null), seen: raw.seen === true };
+  if (!Number.isInteger(raw?.level) || raw.level < 1) return null;
+  return { level: raw.level, broken: Math.floor(amount(raw.broken)), date: amount(raw.date, null), seen: raw.seen === true };
+}
+
+/**
+ * A new game for a player whose save is from before gems had levels. Only the
+ * sound setting carries over. Null if `text` is not such a save.
+ */
+export function freshFromOld(text, now) {
+  let raw;
+  try { raw = JSON.parse(text); } catch { return null; }
+  return raw?.version === 1 ? { ...newState(now), muted: raw.muted === true } : null;
 }
 
 /** Rebuild a valid state from a save. Returns null if it is unusable. */
@@ -387,9 +407,15 @@ export function deserialize(text) {
 
   const amount = (value, fallback = 0) => (Number.isFinite(value) && value >= 0 ? value : fallback);
   const state = newState(amount(raw.lastSeen));
-  for (const id of Object.keys(state.wallet)) state.wallet[id] = amount(raw.wallet?.[id]);
+  const whole = (value, most) => Math.min(most, Math.floor(amount(value)));
+  state.open = Math.max(1, whole(raw.open, GEMS.length));
+  state.gem = whole(raw.gem, state.open - 1);
+  state.gems = state.gems.map((_, i) => {
+    const held = raw.gems?.[i];
+    const best = whole(held?.best, Infinity);
+    return { level: Math.max(1, whole(held?.level, best + 1)), best, shard: amount(held?.shard), crystal: whole(held?.crystal, Infinity) };
+  });
   for (const { id, max } of UPGRADES) state.upgrades[id] = Math.min(Math.floor(amount(raw.upgrades?.[id])), max);
-  for (const list of ['essence', 'dry']) state[list] = state[list].map((_, i) => Math.floor(amount(raw[list]?.[i])));
   state.finds = state.finds.map((_, i) => readFind(raw.finds?.[i], amount));
   state.hiding = state.hiding.map((_, i) => raw.hiding?.[i] === true && !state.finds[i]);
   state.sinceRoll = amount(raw.sinceRoll);
@@ -398,13 +424,11 @@ export function deserialize(text) {
   if (Array.isArray(raw.equipped)) {
     state.equipped = RELICS.map((r) => r.id).filter((id) => state.relics[id] && raw.equipped.includes(id)).slice(0, RELIC_SLOTS);
   }
-  state.unlocked = Math.max(1, Math.floor(amount(raw.unlocked, 1)));
-  state.stage = Math.min(state.unlocked, Math.max(1, Math.floor(amount(raw.stage, 1))));
   state.broken = Math.floor(amount(raw.broken));
   state.muted = raw.muted === true;
 
   resetGem(state);
-  if (state.hiding[gemIndex(state.stage)]) return state; // starts again at full health
+  if (state.hiding[state.gem]) return state; // starts again at full health
   const fullHp = maxHp(state);
   state.hp = Math.min(amount(raw.hp), fullHp) || fullHp;
   if (state.hp < fullHp) state.fuse = 0; // or reloading would restart a Volatile timer

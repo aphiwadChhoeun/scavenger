@@ -4,22 +4,22 @@ import * as g from '../src/game.js';
 import { BREAK_BONUS, GEMS, TRAITS } from '../src/config.js';
 
 const never = () => 0.999;
-const FROZEN = 7, MIRRORED = 8, VOLATILE = 10, PLAIN = 9;
+const FROZEN = 6, MIRRORED = 7, VOLATILE = 9, PLAIN = 8;
 
-/** A player at `stage` who has already unlocked well past it. */
-function at(stage, upgrades = {}, relics = []) {
+/** A player at `gem` with every gem open. */
+function at(gem, upgrades = {}, relics = []) {
   const s = g.newState();
   Object.assign(s.upgrades, upgrades);
   for (const id of relics) s.relics[id] = true;
   s.equipped = relics;
-  s.unlocked = 40;
-  g.goToStage(s, stage);
+  s.open = 10;
+  g.goToGem(s, gem);
   return s;
 }
 const near = (a, b) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${a} is not ${b}`);
-const tapDamage = (stage, options) => g.tap(at(stage), { random: never, ...options })[0].damage;
-const volley = (stage, relics) => {
-  const s = at(stage, { drone: 1 }, relics);
+const tapDamage = (gem, options) => g.tap(at(gem), { random: never, ...options })[0].damage;
+const volley = (gem, relics) => {
+  const s = at(gem, { drone: 1 }, relics);
   s.combo = relics ? 1 : 0;
   s.comboTimer = 10;
   return g.tick(s, 1, never)[0].damage;
@@ -29,22 +29,22 @@ const breakBonus = (s) => {
   return g.tap(s, { random: never }).find((e) => e.type === 'break');
 };
 
-test('three gems have traits, and later laps keep them', () => {
+test('three gems have traits, at every level', () => {
   assert.deepEqual(GEMS.map((gem) => gem.trait).filter(Boolean), ['frozen', 'mirrored', 'volatile']);
-  for (const lap of [0, 10, 20]) {
-    assert.equal(g.gemTrait(FROZEN + lap), TRAITS.frozen);
-    assert.equal(g.gemTrait(MIRRORED + lap), TRAITS.mirrored);
-    assert.equal(g.gemTrait(VOLATILE + lap), TRAITS.volatile);
+  for (const level of [1, 5, 30]) {
+    assert.equal(g.gemTrait(FROZEN, level), TRAITS.frozen);
+    assert.equal(g.gemTrait(MIRRORED, level), TRAITS.mirrored);
+    assert.equal(g.gemTrait(VOLATILE, level), TRAITS.volatile);
   }
-  assert.equal(g.gemTrait(PLAIN), null);
+  assert.equal(g.gemTrait(PLAIN, 1), null);
 });
 
 test('frozen gems resist taps and lightning, and take double from drones', () => {
   near(tapDamage(FROZEN), tapDamage(PLAIN) * 0.35);
   near(tapDamage(FROZEN, { weak: true }), tapDamage(PLAIN, { weak: true }) * 0.35);
   near(volley(FROZEN), volley(PLAIN) * 2);
-  const lightning = (stage) => {
-    const s = at(stage, {}, ['storm']);
+  const lightning = (gem) => {
+    const s = at(gem, {}, ['storm']);
     s.taps = 9;
     return g.tap(s, { random: never }).find((e) => e.type === 'lightning').damage;
   };
@@ -70,7 +70,7 @@ test('breaking a volatile gem in time triples the break bonus', () => {
   g.tick(s, 14.9);
   const event = breakBonus(s);
   assert.equal(event.quick, true);
-  near(event.shards, g.stageHp(VOLATILE) * BREAK_BONUS * g.stageYield(VOLATILE) * 3);
+  near(event.shards, g.levelHp(VOLATILE, 1) * BREAK_BONUS * 3);
 });
 
 test('a volatile gem broken too late pays the normal bonus', () => {
@@ -79,7 +79,7 @@ test('a volatile gem broken too late pays the normal bonus', () => {
   g.tick(s, 15);
   const event = breakBonus(s);
   assert.equal(event.quick, false);
-  near(event.shards, g.stageHp(VOLATILE) * BREAK_BONUS * g.stageYield(VOLATILE));
+  near(event.shards, g.levelHp(VOLATILE, 1) * BREAK_BONUS);
 });
 
 test('the timer waits for the first damage, and drones can start it', () => {
@@ -104,8 +104,8 @@ test('each volatile gem gets a new timer and needs its own tap', () => {
   assert.equal(s.fuse, null);
   assert.equal(s.tapped, false);
   g.tap(s, { random: never });
-  g.goToStage(s, PLAIN);
-  g.goToStage(s, VOLATILE);
+  g.goToGem(s, PLAIN);
+  g.goToGem(s, VOLATILE);
   assert.equal(s.fuse, null);
 });
 
@@ -128,13 +128,13 @@ test('reloading cannot restart the timer on a damaged gem', () => {
 test('a save from before traits still loads', () => {
   const { fuse, tapped, ...old } = at(FROZEN, { drone: 3 });
   const s = g.deserialize(JSON.stringify(old));
-  assert.equal(s.stage, FROZEN);
+  assert.equal(s.gem, FROZEN);
   assert.equal(s.upgrades.drone, 3);
   assert.equal(s.fuse, null);
 });
 
 test('traits do not change pay while away', () => {
-  const pay = (stage) => g.collectOffline(at(stage, { drone: 10 }), 3600).shards / g.stageYield(stage);
+  const pay = (gem) => g.collectOffline(at(gem, { drone: 10 }), 3600).shards;
   assert.ok(Math.abs(pay(FROZEN) - pay(PLAIN)) < 1);
   assert.ok(Math.abs(pay(MIRRORED) - pay(PLAIN)) < 1);
 });

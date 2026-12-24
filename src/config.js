@@ -1,10 +1,10 @@
 // All balance numbers live here. Run `npm run simulate` after changing them.
 
-export const STAGE = {
-  baseHp: 300,
-  hpGrowth: 4,
-  yieldGrowth: 1.2, // shards per point of damage, compounding per stage
-};
+// Health is base x gemGrowth^gem x levelGrowth^(level - 1), counting gems from 0.
+export const HEALTH = { base: 300, gemGrowth: 7, levelGrowth: 3 };
+export const PAY_GROWTH = 1.25; // shards per point of damage, compounding per level
+export const OPEN_LEVEL = 3; // breaking this level of the newest gem opens the next
+export const CRYSTAL_COST = 100; // shards of a gem that make one of its crystals
 
 export const FRACTURES = [0.75, 0.5, 0.25]; // health fractions that trigger a burst
 export const FRACTURE_BONUS = 0.05; // share of max health paid as bonus shards
@@ -16,37 +16,26 @@ export const BASE_CRIT = 4;
 
 export const OFFLINE = { efficiency: 0.5, baseHours: 2, minSeconds: 60 };
 
-export const CURRENCIES = {
-  shard: { name: 'Shards', color: '#9fd8cf' },
-  crystal: { name: 'Crystals', color: '#f0a94b' },
-  prism: { name: 'Prisms', color: '#f27fa5' },
-};
-
-export const RECIPES = [
-  { id: 'crystal', from: 'shard', to: 'crystal', cost: 100 },
-  { id: 'prism', from: 'crystal', to: 'prism', cost: 50 },
-];
-
-// Each currency buys a different kind of power, so converting is a choice.
+// Each gem's material buys a different power. `gem` is a position in GEMS.
 // Income scales with damage, so costs must outgrow power: for each damage
 // upgrade take ln(power gain) / ln(cost gain); the sum must stay below 1 or
 // the economy runs away to infinity.
 export const UPGRADES = [
-  { id: 'chisel', name: 'Chisel', currency: 'shard', base: 15, growth: 1.3, max: Infinity,
+  { id: 'chisel', name: 'Chisel', gem: 0, base: 15, growth: 1.3, max: Infinity,
     text: '+1 tap damage. Doubles every 10 levels.' },
-  { id: 'rhythm', name: 'Rhythm', currency: 'shard', base: 150, growth: 1.6, max: 25,
+  { id: 'rhythm', name: 'Rhythm', gem: 3, base: 150, growth: 1.6, max: 25,
     text: '+5 maximum combo, and combos last a little longer.' },
-  { id: 'drone', name: 'Drone', currency: 'crystal', base: 3, growth: 1.33, max: Infinity,
+  { id: 'drone', name: 'Drone', gem: 1, base: 3, growth: 1.33, max: Infinity,
     text: 'Adds or upgrades a drone that mines for you. Drone damage doubles every 10 levels.' },
-  { id: 'lens', name: 'Fault lens', currency: 'crystal', base: 6, growth: 1.55, max: 30,
+  { id: 'lens', name: 'Fault lens', gem: 2, base: 6, growth: 1.55, max: 30,
     text: '+1x damage when you hit a weak point.' },
-  { id: 'overclock', name: 'Overclock', currency: 'crystal', base: 20, growth: 1.8, max: 15,
+  { id: 'overclock', name: 'Overclock', gem: 6, base: 20, growth: 1.8, max: 15,
     text: 'Drones fire 15% faster.' },
-  { id: 'resonance', name: 'Resonance', currency: 'prism', base: 3, growth: 6, max: Infinity,
+  { id: 'resonance', name: 'Resonance', gem: 4, base: 3, growth: 6, max: Infinity,
     text: 'All damage x1.5.' },
-  { id: 'veins', name: 'Rich veins', currency: 'prism', base: 3, growth: 5, max: Infinity,
+  { id: 'veins', name: 'Rich veins', gem: 5, base: 3, growth: 5, max: Infinity,
     text: '+25% shards from everything.' },
-  { id: 'nightshift', name: 'Night shift', currency: 'prism', base: 2, growth: 2, max: 10,
+  { id: 'nightshift', name: 'Night shift', gem: 7, base: 2, growth: 2, max: 10,
     text: 'Drones keep working 2 more hours while you are away.' },
 ];
 
@@ -71,11 +60,8 @@ export const GEMS = [
   { name: 'Ember Crown', hue: 20, trait: 'volatile' },
 ];
 
-// Each gem drops its own essence. The guarantee counts breaks of that gem only.
-export const DROPS = { chance: 0.1, guarantee: 10 };
-
 // Rare finds, one per gem. The chance grows with time spent mining rather than
-// with breaks, so no stage is a faster hunt than another. Times are in seconds.
+// with breaks, so no level is a faster hunt than another. Times are in seconds.
 export const HUNT = {
   first: { average: 300, limit: 600 }, // the first find ever
   later: { average: 900, limit: 1800 },

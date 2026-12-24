@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as g from '../src/game.js';
-import { UPGRADES } from '../src/config.js';
 import { formatNumber } from '../src/format.js';
 
 const types = (events) => events.map((e) => e.type);
@@ -9,8 +8,8 @@ const types = (events) => events.map((e) => e.type);
 test('a tap damages the gem and pays shards', () => {
   const s = g.newState();
   const [hit] = g.tap(s);
-  assert.equal(s.hp, g.stageHp(1) - 1);
-  assert.equal(s.wallet.shard, 1);
+  assert.equal(s.hp, 299);
+  assert.equal(s.gems[0].shard, 1);
   assert.equal(hit.weak, false);
 });
 
@@ -27,8 +26,8 @@ test('weak points crit and build a combo that expires', () => {
 
 test('combo stops at its maximum', () => {
   const s = g.newState();
-  s.stage = s.unlocked = 20;
-  s.hp = g.stageHp(20);
+  s.open = 10;
+  g.goToGem(s, 8);
   for (let i = 0; i < 100; i++) g.tap(s, { weak: true });
   assert.equal(s.combo, g.derive(s).comboMax);
 });
@@ -40,50 +39,11 @@ test('each fracture fires once', () => {
   assert.deepEqual(levels, [1, 2, 3]);
 });
 
-test('breaking unlocks the next stage once, blocks taps, then respawns', () => {
-  const s = g.newState();
-  s.upgrades.chisel = 100;
-  const events = g.tap(s);
-  assert.deepEqual(types(events), ['tap', 'break', 'essence']);
-  assert.equal(s.unlocked, 2);
-  assert.equal(s.stage, 1);
-  assert.deepEqual(g.tap(s), []);
-  assert.deepEqual(types(g.tick(s, 5)), ['spawn']);
-  assert.equal(s.hp, g.stageHp(1));
-  g.tap(s);
-  assert.equal(s.unlocked, 2, 'replaying an old stage unlocks nothing');
-});
-
-test('only unlocked stages can be visited', () => {
-  const s = g.newState();
-  s.unlocked = 3;
-  assert.equal(g.goToStage(s, 4), false);
-  assert.equal(g.goToStage(s, 3), true);
-  assert.equal(s.hp, g.stageHp(3));
-  assert.equal(g.goToStage(s, 1), true);
-});
-
-test('buying and converting never overspend', () => {
-  const s = g.newState();
-  assert.equal(g.buy(s, 'chisel'), false);
-  s.wallet.shard = 250;
-  assert.equal(g.convert(s, 'crystal', 3), false);
-  assert.equal(g.convert(s, 'crystal', 0), false);
-  assert.equal(g.convert(s, 'crystal', 2), true);
-  assert.deepEqual([s.wallet.shard, s.wallet.crystal], [50, 2]);
-  const price = g.upgradeCost(UPGRADES.find((u) => u.id === 'drone'), 0);
-  s.wallet.crystal = price - 1;
-  assert.equal(g.buy(s, 'drone'), false);
-  s.wallet.crystal = price;
-  assert.equal(g.buy(s, 'drone'), true);
-  assert.equal(s.wallet.crystal, 0);
-});
-
 test('drones mine without taps', () => {
   const s = g.newState();
   s.upgrades.drone = 2;
   assert.deepEqual(types(g.tick(s, 1)), ['drone']);
-  assert.equal(s.hp, g.stageHp(1) - 6);
+  assert.equal(s.hp, 300 - 6);
 });
 
 test('offline pay needs drones and respects the cap', () => {
@@ -95,27 +55,134 @@ test('offline pay needs drones and respects the cap', () => {
   const day = g.collectOffline(s, 86400);
   assert.equal(day.seconds, 7200);
   assert.equal(day.capped, true);
-  assert.equal(s.wallet.shard, day.shards);
+  assert.equal(s.gems[0].shard, day.shards);
 });
 
 test('saves round-trip and bad saves are repaired or rejected', () => {
   const s = g.newState();
   s.upgrades.chisel = 4;
-  s.wallet.prism = 7;
+  s.gems[0].crystal = 7;
   g.tap(s);
   const loaded = g.deserialize(g.serialize(s, 123));
   assert.equal(loaded.lastSeen, 123);
   assert.equal(loaded.hp, s.hp);
   assert.deepEqual(loaded.upgrades, s.upgrades);
-  assert.deepEqual(loaded.wallet, s.wallet);
+  assert.deepEqual(loaded.gems, s.gems);
 
   assert.equal(g.deserialize('nope'), null);
   assert.equal(g.deserialize('{"version":99}'), null);
-  const odd = g.deserialize('{"version":1,"stage":9,"unlocked":2,"wallet":{"shard":-5},"hp":0}');
-  assert.deepEqual([odd.stage, odd.wallet.shard, odd.hp], [2, 0, g.stageHp(2)]);
 });
 
 test('numbers are shortened and never rounded up', () => {
   const cases = [[0, '0'], [999.9, '999'], [1000, '1.00K'], [12345, '12.3K'], [999999, '999K'], [1e15, '1.00aa']];
   for (const [value, text] of cases) assert.equal(formatNumber(value), text);
+});
+
+const breakIt = (s) => { s.hp = 1; const events = g.tap(s, { random: () => 0.999 }); return events.find((e) => e.type === 'break'); };
+const next = (s) => g.tick(s, 5, () => 0.999);
+
+test('health and pay grow with gem and level', () => {
+  assert.deepEqual([g.levelHp(0, 1), g.levelHp(1, 1), g.levelHp(0, 3)], [300, 2100, 2700]);
+  assert.deepEqual([g.levelPay(1), g.levelPay(3)], [1, 1.5625]);
+});
+
+test('damage pays only the gem being mined', () => {
+  const s = g.newState();
+  s.open = 2;
+  g.goToGem(s, 1);
+  g.tap(s);
+  assert.deepEqual([s.gems[0].shard, s.gems[1].shard], [0, 1]);
+});
+
+test('a first break brings the next level, a replay does not', () => {
+  const s = g.newState();
+  assert.equal(breakIt(s).newLevel, true);
+  assert.deepEqual([s.gems[0].level, s.gems[0].best], [2, 1]);
+  next(s);
+  assert.equal(s.hp, g.levelHp(0, 2));
+  assert.equal(g.goToLevel(s, 1), true);
+  assert.equal(breakIt(s).newLevel, false);
+  next(s);
+  assert.deepEqual([s.gems[0].level, s.gems[0].best], [1, 1]);
+});
+
+test('breaking level 3 of the newest gem opens the next, once', () => {
+  const s = g.newState();
+  const opened = [1, 2, 3, 4].map(() => { const e = breakIt(s); next(s); return e.opened; });
+  assert.deepEqual(opened, [null, null, 1, null]);
+  assert.deepEqual([s.open, s.gem], [2, 0]);
+});
+
+test('the tenth gem opens nothing', () => {
+  const s = g.newState();
+  s.open = 10;
+  g.goToGem(s, 9);
+  Object.assign(s.gems[9], { level: 3, best: 2 });
+  assert.equal(breakIt(s).opened, null);
+  assert.equal(s.open, 10);
+});
+
+test('only open gems and reached levels can be visited, and each gem keeps its level', () => {
+  const s = g.newState();
+  s.open = 2;
+  Object.assign(s.gems[0], { level: 4, best: 5 });
+  assert.equal(g.goToGem(s, 2), false);
+  assert.equal(g.goToGem(s, 1), true);
+  assert.equal(g.goToLevel(s, 2), false);
+  assert.equal(g.goToGem(s, 0), true);
+  assert.equal(s.hp, g.levelHp(0, 4));
+  assert.equal(g.goToLevel(s, 6), true);
+  assert.equal(g.goToLevel(s, 7), false);
+  assert.equal(g.goToLevel(s, 0), false);
+});
+
+test('crystals are made from the same gem only', () => {
+  const s = g.newState();
+  s.open = 2;
+  s.gems[1].shard = 250;
+  assert.equal(g.convert(s, 0, 1), false);
+  for (const count of [3, 0, 1.5]) assert.equal(g.convert(s, 1, count), false);
+  assert.equal(g.convert(s, 1, 2), true);
+  assert.deepEqual([s.gems[1].shard, s.gems[1].crystal, s.gems[0].crystal], [50, 2, 0]);
+});
+
+test('closing the game just after a break returns at the next level', () => {
+  const s = g.newState();
+  breakIt(s);
+  const loaded = g.deserialize(g.serialize(s, 1));
+  assert.deepEqual([loaded.gems[0].level, loaded.hp], [2, g.levelHp(0, 2)]);
+});
+
+test('a damaged save is repaired', () => {
+  const raw = { ...g.newState(), open: 2, gem: 7, gems: [{ level: 9, best: 2, shard: -5, crystal: 'x' }, null] };
+  const s = g.deserialize(JSON.stringify(raw));
+  assert.deepEqual([s.open, s.gem, s.gems.length], [2, 1, 10]);
+  assert.deepEqual(s.gems[0], { level: 3, best: 2, shard: 0, crystal: 0 });
+  assert.deepEqual(s.gems[1], { level: 1, best: 0, shard: 0, crystal: 0 });
+});
+
+test('an old save starts fresh and keeps only the sound setting', () => {
+  const old = '{"version":1,"stage":9,"unlocked":9,"muted":true,"wallet":{"shard":5}}';
+  assert.equal(g.deserialize(old), null);
+  assert.deepEqual(g.freshFromOld(old, 7), { ...g.newState(7), muted: true });
+  assert.equal(g.freshFromOld('nope', 7), null);
+  assert.equal(g.freshFromOld(g.serialize(g.newState(), 1), 7), null);
+});
+
+test('a break stops taps until the next gem arrives', () => {
+  const s = g.newState();
+  s.upgrades.chisel = 100;
+  assert.deepEqual(types(g.tap(s)), ['tap', 'break']);
+  assert.deepEqual(g.tap(s), []);
+  assert.deepEqual(types(g.tick(s, 5)), ['spawn']);
+});
+
+test('buying never overspends', () => {
+  const s = g.newState();
+  assert.equal(g.buy(s, 'chisel'), false);
+  s.gems[0].shard = 15;
+  assert.equal(g.buy(s, 'chisel'), true);
+  assert.deepEqual([s.gems[0].shard, s.upgrades.chisel], [0, 1]);
+  s.gems[1].shard = 1e6;
+  assert.equal(g.buy(s, 'drone'), false, 'its gem is still locked');
 });
