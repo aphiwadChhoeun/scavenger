@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as g from '../src/game.js';
-import { RELICS, UPGRADES } from '../src/config.js';
+import { AWAY, DRONE_DAMAGE, RELICS, UPGRADES } from '../src/config.js';
 import { formatNumber } from '../src/format.js';
 
 const types = (events) => events.map((e) => e.type);
@@ -46,7 +46,7 @@ test('drones mine without taps', () => {
   g.goToGem(s, 8);
   s.upgrades.drone = 2;
   assert.deepEqual(types(g.tick(s, 1)), ['drone']);
-  assert.equal(s.hp, g.levelHp(8, 1) - 180);
+  assert.equal(s.hp, g.levelHp(8, 1) - 2 * DRONE_DAMAGE);
 });
 
 test('offline pay needs drones and respects the cap', () => {
@@ -183,7 +183,7 @@ test('a break stops taps until the next gem arrives', () => {
 test('buying never overspends', () => {
   const s = g.newState();
   assert.equal(g.buy(s, 'chisel'), false);
-  s.gems[0].shard = 15;
+  s.gems[0].shard = 20;
   assert.equal(g.buy(s, 'chisel'), true);
   assert.deepEqual([s.gems[0].shard, s.upgrades.chisel], [0, 1]);
   s.gems[1].shard = 1e6;
@@ -197,9 +197,9 @@ test('every gem pays for exactly one upgrade', () => {
 });
 
 test('every 10th level costs crystals, at twice the ordinary price', () => {
-  assert.deepEqual(g.upgradeCost(up('chisel'), 0), { currency: 'shard', amount: 15 });
-  assert.deepEqual(g.upgradeCost(up('drone'), 0), { currency: 'shard', amount: 280 });
-  assert.deepEqual(g.upgradeCost(up('chisel'), 9), { currency: 'crystal', amount: Math.ceil(15 * 1.3 ** 9 * 2 / 100) });
+  assert.deepEqual(g.upgradeCost(up('chisel'), 0), { currency: 'shard', amount: 20 });
+  assert.deepEqual(g.upgradeCost(up('drone'), 0), { currency: 'shard', amount: 315 });
+  assert.deepEqual(g.upgradeCost(up('chisel'), 9), { currency: 'crystal', amount: Math.ceil(20 * 1.32 ** 9 * 2 / 100) });
   assert.equal(g.upgradeCost(up('chisel'), 10).currency, 'shard');
 });
 
@@ -242,8 +242,8 @@ test('Shatter raises fracture and break bonuses only', () => {
 
 test('Long haul nears full pay but never reaches it', () => {
   const share = (haul) => g.derive({ ...g.newState(), upgrades: { ...g.newState().upgrades, haul } }).awayShare;
-  assert.equal(share(0), 0.5);
-  assert.ok(Math.abs(share(1) - 0.55) < 1e-9);
+  assert.equal(share(0), AWAY.share);
+  assert.ok(Math.abs(share(1) - (AWAY.share + (1 - AWAY.share) / 10)) < 1e-9);
   assert.ok(share(100) < 1);
 });
 
@@ -256,6 +256,7 @@ test('the next crystal price is the nearest upgrade or relic', () => {
   assert.equal(g.nextCrystalPrice(s, 0), g.upgradeCost(up('chisel'), 209).amount);
 });
 
+const AWAY_PAY = DRONE_DAMAGE * AWAY.share; // one drone, a second, at level 1
 function withDrones(at) {
   const s = g.newState();
   s.open = 3;
@@ -267,14 +268,14 @@ function withDrones(at) {
 test('drones sent away earn that gem\'s shards and leave both gems whole', () => {
   const s = withDrones(1); // level 1 of gem 1 was never broken
   assert.deepEqual(g.tick(s, 1), []);
-  assert.deepEqual([s.gems[1].shard, s.gems[0].shard, s.hp], [45, 0, 300]);
+  assert.deepEqual([s.gems[1].shard, s.gems[0].shard, s.hp], [AWAY_PAY, 0, 300]);
   assert.deepEqual(s.gems[1].best, 0);
 });
 
 test('away pay follows the best level broken, not the level chosen', () => {
   const s = withDrones(1);
   Object.assign(s.gems[1], { level: 1, best: 3 });
-  assert.equal(g.awayRate(s, 1), 45 * g.levelPay(3));
+  assert.equal(g.awayRate(s, 1), AWAY_PAY * g.levelPay(3));
 });
 
 test('drones fight beside a player who joins them, and stay when they leave', () => {
@@ -311,7 +312,7 @@ test('pay while closed goes to the drones\' gem, or else the player\'s', () => {
   for (const [at, gem] of [[1, 1], [null, 0]]) {
     const s = withDrones(at);
     const pay = g.collectOffline(s, 3600);
-    assert.deepEqual([pay.gem, pay.shards], [gem, 45 * 3600]);
+    assert.deepEqual([pay.gem, pay.shards], [gem, AWAY_PAY * 3600]);
     assert.equal(s.gems[gem].shard, pay.shards);
   }
 });

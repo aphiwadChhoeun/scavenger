@@ -14,13 +14,13 @@ export const RESPAWN_SECONDS = 1.1;
 export const COMBO = { perStack: 0.02, baseMax: 25, baseWindow: 2.5 };
 export const BASE_CRIT = 4;
 
-export const AWAY = { share: 0.5, gap: 0.9 }; // drones away from the player start at half pay; Long haul shrinks the gap
+export const AWAY = { share: 0.7, gap: 0.9 }; // pay from drones away from the player; each level of Long haul shrinks the gap to 1
 export const OFFLINE = { baseHours: 2, minSeconds: 60 };
 
 // Every 10th level of an upgrade costs crystals, at `price` times the ordinary
 // price. It doubles Chisel and Drone, and counts as this many levels for the rest.
 export const CRYSTAL_LEVEL = { every: 10, price: 2, counts: 3 };
-export const DRONE_DAMAGE = 90; // per level, before doubling
+export const DRONE_DAMAGE = 80; // per level, before doubling
 
 // Each gem's material buys one upgrade. `gem` is a position in GEMS, and `base`
 // is in that gem's shards, before x gemGrowth^gem.
@@ -30,16 +30,16 @@ export const DRONE_DAMAGE = 90; // per level, before doubling
 // 1 + ln(PAY_GROWTH) / ln(HEALTH.levelGrowth), about 1.2. It must stay below 1
 // or the economy runs away to infinity.
 export const UPGRADES = [
-  { id: 'chisel', name: 'Chisel', gem: 0, base: 15, growth: 1.3, text: '+1 tap damage. Doubles every 10 levels.' },
-  { id: 'drone', name: 'Drone', gem: 1, base: 40, growth: 1.33, text: 'Adds or upgrades a drone that mines for you. Drone damage doubles every 10 levels.' },
-  { id: 'lens', name: 'Fault lens', gem: 2, base: 60, growth: 1.55, text: '+1x damage when you hit a weak point.' },
-  { id: 'rhythm', name: 'Rhythm', gem: 3, base: 60, growth: 1.6, text: '+5 maximum combo. Combos also last a little longer, up to level 25.' },
-  { id: 'resonance', name: 'Resonance', gem: 4, base: 150, growth: 6, text: 'All damage x1.25.' },
-  { id: 'veins', name: 'Rich veins', gem: 5, base: 150, growth: 5, text: '+25% shards from everything.' },
-  { id: 'overclock', name: 'Overclock', gem: 6, base: 60, growth: 1.8, text: 'Drones fire 15% faster.' },
-  { id: 'nightshift', name: 'Night shift', gem: 7, base: 100, growth: 2, text: 'Drones keep working 2 more hours while the game is closed.' },
-  { id: 'haul', name: 'Long haul', gem: 8, base: 100, growth: 2, text: 'Drones away from you earn more. Each level closes a tenth of the gap to full pay.' },
-  { id: 'shatter', name: 'Shatter', gem: 9, base: 100, growth: 2, text: '+20% shards from fractures and breaks.' },
+  { id: 'chisel', name: 'Chisel', gem: 0, base: 20, growth: 1.32, text: '+1 tap damage. Doubles every 10 levels.' },
+  { id: 'drone', name: 'Drone', gem: 1, base: 45, growth: 1.42, text: 'Adds or upgrades a drone that mines for you. Drone damage doubles every 10 levels.' },
+  { id: 'lens', name: 'Fault lens', gem: 2, base: 130, growth: 1.56, text: '+1x damage when you hit a weak point.' },
+  { id: 'rhythm', name: 'Rhythm', gem: 3, base: 130, growth: 1.49, text: '+5 maximum combo. Combos also last a little longer, up to level 25.' },
+  { id: 'resonance', name: 'Resonance', gem: 4, base: 80, growth: 6, text: 'All damage x1.25.' },
+  { id: 'veins', name: 'Rich veins', gem: 5, base: 340, growth: 4.1, text: '+25% shards from everything.' },
+  { id: 'overclock', name: 'Overclock', gem: 6, base: 240, growth: 1.85, text: 'Drones fire 15% faster.' },
+  { id: 'nightshift', name: 'Night shift', gem: 7, base: 80, growth: 2, text: 'Drones keep working 2 more hours while the game is closed.' },
+  { id: 'haul', name: 'Long haul', gem: 8, base: 40, growth: 1.6, text: 'Drones away from you earn more. Each level closes a tenth of the gap to full pay.' },
+  { id: 'shatter', name: 'Shatter', gem: 9, base: 30, growth: 1.8, text: '+20% shards from fractures and breaks.' },
 ];
 
 // A trait lasts for the whole gem. `tap` and `drone` multiply damage from each;
@@ -86,18 +86,18 @@ export const RELIC_RULES = {
 };
 export const RELICS = [
   { id: 'twin', name: 'Twin Fault', hue: 160, gems: [0, 4],
-    price: [2e5, 2e5],
+    price: [240e3, 240e3],
     text: 'Two weak points at once, each dealing 40% less.' },
   { id: 'storm', name: 'Storm Chisel', hue: 268, gems: [2, 3],
-    price: [4e4, 4e4],
+    price: [45e3, 45e3],
     text: 'Every 10th tap also sends lightning to the weak point.' },
   { id: 'hive', name: 'Hive Core', hue: 95, gems: [1, 7],
-    price: [9e6, 9e6],
+    price: [220e6, 220e6],
     text: 'Drones build combo and gain its bonus. Taps deal half damage.' },
   { id: 'glass', name: 'Glass Hammer', hue: 338, gems: [5, 6],
-    price: [3e6, 3e6],
+    price: [55e6, 55e6],
     text: 'Weak points deal triple damage. A normal tap ends the combo.' },
   { id: 'echo', name: 'Echo Engine', hue: 195, gems: [8, 9],
-    price: [5e7, 5e7],
+    price: [30e9, 30e9],
     text: 'Drones deal triple damage, but only fire during a combo.' },
 ];

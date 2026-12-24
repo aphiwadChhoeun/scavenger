@@ -59,34 +59,34 @@ const has = (state, relic) => state.equipped.includes(relic);
 
 /** Everything computed from upgrade levels and equipped relics. */
 export function derive(state) {
-  const raw = state.upgrades; // Chisel and Drone double at crystal levels instead
-  const u = Object.fromEntries(Object.entries(raw).map(([id, level]) => [id, effective(level)]));
+  const u = state.upgrades;
+  // Chisel and Drone double at crystal levels; the rest count them as several.
   const doubled = (level) => 2 ** Math.floor(level / CRYSTAL_LEVEL.every);
-  const all = 1.25 ** u.resonance;
+  const all = 1.25 ** effective(u.resonance);
   const comboBonus = 1 + COMBO.perStack * state.combo;
-  const droneDamage = DRONE_DAMAGE * raw.drone * doubled(raw.drone) * all
+  const droneDamage = DRONE_DAMAGE * u.drone * doubled(u.drone) * all
     * (has(state, 'hive') ? comboBonus : 1)
     * (has(state, 'echo') ? RELIC_RULES.echoDrones : 1);
-  const droneRate = 1.15 ** u.overclock;
-  const richness = 1 + 0.25 * u.veins;
+  const droneRate = 1.15 ** effective(u.overclock);
+  const richness = 1 + 0.25 * effective(u.veins);
   return {
-    tapDamage: (1 + raw.chisel) * doubled(raw.chisel) * all
+    tapDamage: (1 + u.chisel) * doubled(u.chisel) * all
       * (has(state, 'hive') ? RELIC_RULES.hiveTap : 1),
-    crit: (BASE_CRIT + u.lens)
+    crit: (BASE_CRIT + effective(u.lens))
       * (has(state, 'twin') ? RELIC_RULES.twinCrit : 1)
       * (has(state, 'glass') ? RELIC_RULES.glassCrit : 1),
     weakPoints: has(state, 'twin') ? 2 : 1,
-    comboMax: COMBO.baseMax + 5 * u.rhythm,
-    comboWindow: COMBO.baseWindow + 0.05 * Math.min(raw.rhythm, 25),
+    comboMax: COMBO.baseMax + 5 * effective(u.rhythm),
+    comboWindow: COMBO.baseWindow + 0.05 * Math.min(u.rhythm, 25),
     comboBonus,
     droneDamage, // one volley from every drone
     droneRate, // volleys per second
     dps: droneDamage * droneRate,
     richness, // shards per point of damage at level 1
     shardRate: levelPay(state.gems[state.gem].level) * richness,
-    bonusRate: 1 + 0.2 * u.shatter, // for fractures and breaks
-    awayShare: 1 - (1 - AWAY.share) * AWAY.gap ** u.haul,
-    offlineSeconds: (OFFLINE.baseHours + 2 * u.nightshift) * 3600,
+    bonusRate: 1 + 0.2 * effective(u.shatter), // for fractures and breaks
+    awayShare: 1 - (1 - AWAY.share) * AWAY.gap ** effective(u.haul),
+    offlineSeconds: (OFFLINE.baseHours + 2 * effective(u.nightshift)) * 3600,
   };
 }
 
