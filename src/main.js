@@ -204,7 +204,7 @@ canvas.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   audio.unlock();
   if (view === 'exchange') exchange.nudge();
-  else handle(game.tap(state), scene.center);
+  else handle(game.tap(state, { blind: true }), scene.center);
 });
 
 /** A spot on an element, in canvas pixels. `across` is a share of its width, or pixels past 1. */
@@ -245,7 +245,7 @@ function frame(now) {
     exchange.update(dt, elapsed, state);
     if (!drawer.isOpen) exchange.draw();
   } else {
-    scene.update(dt, elapsed);
+    for (const point of scene.update(dt, elapsed)) game.lapse(state, point);
     if (!drawer.isOpen) scene.draw(state);
   }
   drawer.update(state, dt);
