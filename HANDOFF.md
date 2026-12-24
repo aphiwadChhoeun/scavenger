@@ -40,7 +40,8 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - Relic effects are in `derive()`, `tap()` and `tick()` in `game.js`. `tick()` takes an optional `random` function, so tests can control rare finds.
 - Gem traits are `TRAITS` in `config.js`, named by a gem's `trait`. `gemTrait(gem, level)` looks one up; the level is not used yet and is there for part 2. `game.js` applies them in `strike()`, `tick()` and `dealDamage()`, not in `derive()`, so pay while away ignores them. Hit events carry `scale`, the trait's damage multiplier, which `scene.js` and `audio.js` use to dull weakened hits. The Volatile timer is `state.fuse`; a damaged gem loads with it spent, so reloading cannot restart it.
 - The gem is a set of convex solids built in `gems.js`. `crystal.js` traces light through each one, using its faces as shader inputs. A solid can have at most `MAX_FACES` faces; the tests check this.
-- Drones are drawn as instanced parts in `drones.js`; `scene.js` places their lasers. At most 12 are shown. After that, each level gives one drone the next of six looks, until level 72. `LOOKS` holds the paint colours, and each part in `createDrones()` says which looks have it. Looks come from the drone level, so nothing extra is saved. `arrival()` moves them in and out when they are sent away.
+- Drones are drawn as instanced parts in `drones.js`; `scene.js` places their lasers. At most 12 are shown. After that, each level gives one drone the next of six looks, until level 72. `LOOKS` names them, and `createModels()` in `dronemodels.js` has their shapes in the same order: a body, parts that move, fans, flames and where the laser leaves. Looks come from the drone level, so nothing extra is saved. `arrival()` moves them in and out when they are sent away.
+- All solid drone parts share one shader in `dronelight.js`. `Kit` in `dronemodels.js` works out how far each point is from a hard edge, and the shader draws worn edges and panel lines from that, so there are no textures. `drones.light()` is told the gem's light each frame.
 - Equipped relics circle the gem as artifacts, modelled in `relics.js`. How brightly each burns comes from `power()` in `scene.js`: Storm Chisel brightens as it charges, and Echo Engine dims without a combo. Each relic's `hue` in `config.js` colours its artifact and its card.
 - Cracks are paths from `growCracks()` in `gems.js`, revealed as health falls. `scene.js` starts each new burst where the player hit; those spots are not saved, so a reload redraws the cracks in their usual places.
 - Rare finds: the numbers are `HUNT` in `config.js`. `arrive()` in `game.js` rolls when a gem appears, using hunting time, and `hiding` marks gems holding a find. Such a gem may have extra health, so use `maxHp(state)`, not `levelHp()`, for the current gem. `strength()` sizes it.
@@ -64,6 +65,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - **Balance or a new gem:** edit `config.js`, then run the simulator. A new gem also needs a model: add a function to `MODELS` in `gems.js`, in the same order as `GEMS`.
 - **New upgrade:** add it to `UPGRADES`, then use its level in `derive()` in `game.js`. Its row and save field appear automatically. The interface expects one upgrade for each gem.
 - **New relic:** add it to `RELICS` with two `gems` and a `price` in crystals of each, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
+- **New drone look:** add it to `LOOKS` and add its model to `createModels()`. The tests check its size and that its outline differs from the others.
 - **New trait:** add it to `TRAITS` and name it on a gem in `GEMS`. `tap`, `drone`, or `seconds` with `breakBonus` work without other changes, and its label appears automatically.
 - **Another object:** change its drawing in `objects.js`, in the same order as `GEMS`. Then check that someone who has not been told can name it.
 - **See a find now:** open `?debug`, run `scavenger.state.sinceFind = 1e4`, then change to a gem whose find is missing.
@@ -82,7 +84,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 123 tests pass: 35 for the core rules, 23 for rare finds, 14 for relics, 13 for gem traits, 7 for the balance targets, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 4 for the drones and 2 for the objects.
+- 127 tests pass: 35 for the core rules, 23 for rare finds, 14 for relics, 13 for gem traits, 7 for the balance targets, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 5 for how drones move, 3 for their models and 2 for the objects.
 - Balance, by simulation only: the targets in the gem levels spec, for a mixed player and four others.
 
 Gem levels and materials, in the desktop app's built-in browser with no console errors:
@@ -95,6 +97,8 @@ Gem levels and materials, in the desktop app's built-in browser with no console 
 - The message and shards for a closed game, for drones sent to another gem and past the time limit.
 - Ten game-minutes from a new game, played by a script using the page's own buttons and taps, on a clock it drove itself: four gems opened, 77 upgrades, 30 changes of gem and one rare find.
 - In about two minutes of real-time play the usual frame took 8.3 ms, or 120 a second. The picture had lowered its resolution to 75% by then, while the pane was being hidden and shown and other work was running, so measure it again on a quiet machine.
+
+Drones, in the same browser with no console errors: all six looks and mixed fleets, seven of the ten gems, firing, the bounce off Brass Idol, sent away, recalled and upgraded, forced reduced motion, a phone-sized layout, and Exchange and back. On integrated AMD graphics at about 1000 x 750 a frame with twelve took 6.3 to 7.4 ms, 0.5 to 1.2 ms more than the old drones and about 2 to 3 ms more than none.
 
 Checked before gem levels, and only partly repeated since:
 

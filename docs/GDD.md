@@ -122,12 +122,12 @@ The cost of the next level is base x 7^(gem - 1) x growth^level, in that gem's s
 
 | Levels | Look | What changes |
 | --- | --- | --- |
-| 1-12 | Salvage | Mismatched painted panels |
-| 13-24 | Plated | Clean armour and fan guards |
-| 25-36 | Twin-barrel | Second barrel and engine |
-| 37-48 | Winged | Swept wings, dark hull |
-| 49-60 | Crystal-core | Glowing blue crystal on its back |
-| 61-72 | Relic | Ivory hull, pale gold trim, halo ring |
+| 1-12 | Salvage | Lopsided scrap: one good fan, one borrowed, a copper tank |
+| 13-24 | Plated | Armoured beetle with jaws and a split, glowing shell |
+| 25-36 | Twin-barrel | Long gunship; two guns that take turns |
+| 37-48 | Winged | Dark manta with fans sunk in its wings |
+| 49-60 | Crystal-core | Split hull around a floating crystal, with loose shards |
+| 61-72 | Relic | Ivory feathers edged in pale gold, two turning rings |
 
 ## 8. Relics and rare finds (Built)
 

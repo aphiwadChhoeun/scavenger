@@ -12,7 +12,9 @@ A browser clicker about cracking giant gems. Nothing to install and no build ste
 | `src/game.js` | The rules. No browser code; actions return events |
 | `src/gems.js` | The shape of each gem, how it cracks and breaks. No browser code |
 | `src/crystal.js` | The crystal and crack shaders |
-| `src/drones.js` | The drone model and how it moves |
+| `src/drones.js` | Where the drones are and how they move |
+| `src/dronemodels.js` | The shapes of the six drones. No browser code |
+| `src/dronelight.js` | How drones catch and give off light, and the laser |
 | `src/relics.js` | The artifacts that circle the gem for equipped relics |
 | `src/scene.js` | The gem's 3D scene, plus flat effects: numbers, rings, weak point |
 | `src/cavern.js` | The cave around the gem: rock, lake and light |

@@ -11,7 +11,8 @@ import { derive, dronesAt, gemTrait, maxHp } from './game.js';
 import { formatNumber } from './format.js';
 import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, leakHue, moveSolid } from './gems.js';
 import { createCracks, crystalMesh, dispose, weakLights } from './crystal.js';
-import { LOOKS, createDrones } from './drones.js';
+import { createDrones } from './drones.js';
+import { beamMaterial } from './dronelight.js';
 import { createRelics } from './relics.js';
 import { OBJECTS } from './objects.js';
 import { createStone } from './stone.js';
@@ -33,7 +34,6 @@ const DEBRIS_LIFETIME = 1.5;
 const BEAM_LIFETIME = 0.16; // then the spot it hit cools down
 const BEAM_COOLDOWN = 0.45;
 const BEAM_HUE = 203;
-const BEAM_COLOR = new THREE.Color(1.2, 4.2, 7); // brighter than white, so it glows
 const AMBER = new THREE.Color('#ff9a2e');
 const BURSTS = 5; // of sparks at once
 // From best to cheapest
@@ -127,8 +127,8 @@ export function createScene(canvas, overlay) {
   shardMesh.frustumCulled = false;
   shardMesh.count = 0;
   const beamMesh = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2),
-    new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }),
+    new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).rotateX(Math.PI / 2),
+    beamMaterial(),
     MAX_DRONES * 2, // each may bounce
   );
   beamMesh.frustumCulled = false;
@@ -725,6 +725,7 @@ export function createScene(canvas, overlay) {
       extra: shown ? revealProgress(state).light * 0.25 : 0,
     });
     sinceDraw = 0;
+    drones.light(rayColor, holder.visible ? (1.2 + damage * 1.6 * (calmQuery.matches ? 1 : pulse)) * even : 0.1);
     dust.rotation.y = time * 0.02;
     dust.position.y = Math.sin(time * 0.1) * 0.2;
 
@@ -787,16 +788,16 @@ export function createScene(canvas, overlay) {
       beamPose.scale.set(thick, thick, length);
       beamPose.updateMatrix();
       beamMesh.setMatrixAt(n, beamPose.matrix);
-      beamMesh.setColorAt(n++, beamColor.copy(BEAM_COLOR).multiplyScalar(light));
+      beamMesh.setColorAt(n++, beamColor.setScalar(light));
     };
     for (const beam of holder.visible ? beams : []) {
       if (beam.age >= BEAM_LIFETIME || n > MAX_DRONES * 2 - 2) continue;
       const power = 1 - (beam.age / BEAM_LIFETIME) ** 2;
       const to = beam.spot.clone().applyMatrix4(holder.matrixWorld);
-      lay(drones.muzzle(beam.drone), to, 0.004 + power * 0.004, power);
+      lay(drones.muzzle(beam.drone), to, 0.006 + power * 0.007, power);
       if (beam.bounce === undefined) continue;
       const out = new THREE.Vector3(Math.cos(beam.bounce), Math.sin(beam.bounce), 0.2).multiplyScalar(1.1).add(to);
-      lay(to, out, 0.004, power * 0.35);
+      lay(to, out, 0.008, power * 0.35);
     }
     beamMesh.count = n;
     beamMesh.instanceMatrix.needsUpdate = true;
@@ -988,7 +989,7 @@ export function createScene(canvas, overlay) {
   root.add(spare);
   const spareStone = createStone(0); // likewise for the first find
   root.add(spareStone.group);
-  drones.pose(MAX_DRONES * LOOKS.length, 0, 0, 1.5, false);
+  drones.pose(MAX_DRONES * 4 + MAX_DRONES / 2, 0, 0, 1.5, false); // two looks that use every material
   relics.pose(RELICS.map((relic) => relic.id), 0.1, () => 1, false);
   shardMesh.setColorAt(0, new THREE.Color());
   beamMesh.setColorAt(0, new THREE.Color());
