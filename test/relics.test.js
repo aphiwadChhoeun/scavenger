@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as g from '../src/game.js';
-import { DROPS, GEMS, RELICS, RELIC_SLOTS } from '../src/config.js';
+import { CURRENCIES, DROPS, GEMS, RELICS, RELIC_SLOTS } from '../src/config.js';
 
 const never = () => 0.999;
 const always = () => 0;
@@ -63,21 +63,32 @@ test('every essence is used by a relic', () => {
   assert.deepEqual(used, GEMS.map((_, i) => i));
 });
 
+test('every relic costs some of each mined currency', () => {
+  for (const { id, price } of RELICS) {
+    assert.deepEqual(Object.keys(price), Object.keys(CURRENCIES), id);
+    assert.ok(Object.values(price).every((cost) => Number.isInteger(cost) && cost > 0), id);
+  }
+});
+
 test('crafting takes the exact price once and fills a free slot', () => {
   const s = g.newState();
   const relic = RELICS[0];
   assert.equal(g.craft(s, relic.id), false);
   for (const i of relic.gems) s.essence[i] = relic.essence;
-  s.wallet.prism = relic.prisms - 1;
-  assert.equal(g.craft(s, relic.id), false);
-  s.wallet.prism = relic.prisms;
+  for (const currency of Object.keys(CURRENCIES)) {
+    s.wallet = { ...relic.price, [currency]: relic.price[currency] - 1 };
+    const before = structuredClone(s);
+    assert.equal(g.craft(s, relic.id), false, `one ${currency} short`);
+    assert.deepEqual(s, before, 'a refused craft takes nothing');
+  }
+  s.wallet = { ...relic.price };
   assert.equal(g.craft(s, relic.id), true);
-  assert.equal(s.wallet.prism, 0);
+  assert.deepEqual(s.wallet, { shard: 0, crystal: 0, prism: 0 });
   assert.ok(relic.gems.every((i) => s.essence[i] === 0));
   assert.deepEqual(s.equipped, [relic.id]);
 
   for (const i of relic.gems) s.essence[i] = 99;
-  s.wallet.prism = 99;
+  s.wallet = { ...relic.price };
   assert.equal(g.craft(s, relic.id), false, 'already owned');
   assert.equal(g.craft(s, 'nonsense'), false);
 });

@@ -60,7 +60,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 - **Balance or a new gem:** edit `config.js`, then run the simulator. A new gem also needs a model: add a function to `MODELS` in `gems.js`, in the same order as `GEMS`.
 - **New upgrade:** add it to `UPGRADES`, then use its level in `derive()` in `game.js`. Its row and save field appear automatically.
-- **New relic:** add it to `RELICS`, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
+- **New relic:** add it to `RELICS` with a `price` in all three currencies, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
 - **New trait:** add it to `TRAITS` and name it on a gem in `GEMS`. `tap`, `drone`, or `seconds` with `breakBonus` work without other changes, and its label appears automatically.
 - **Another object:** change its drawing in `objects.js`, in the same order as `GEMS`. Then check that someone who has not been told can name it.
 - **See a find now:** open `?debug`, run `scavenger.state.sinceFind = 1e4`, then change to a stage whose find is missing.
@@ -79,7 +79,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 87 tests pass: 5 for the cave's light, 7 for the timing of conversions, 11 for the core rules, 16 for drops and relics, 13 for gem traits, 23 for rare finds, 7 for the gem models and cracks, 2 for the objects, and 3 for which look each drone has.
+- 88 tests pass: 5 for the cave's light, 7 for the timing of conversions, 11 for the core rules, 17 for drops and relics, 13 for gem traits, 23 for rare finds, 7 for the gem models and cracks, 2 for the objects, and 3 for which look each drone has.
 - In the desktop app's built-in browser: tapping, breaking, buying, converting, stage changes, reloading, pay while away and a phone-sized layout, with no console errors.
 - Relics, in the same browser: a drop, crafting, full slots, two weak points, lightning, reloading and a phone-sized layout. Hive Core, Echo Engine and the combined balance were checked by tests and simulation only.
 - Gem traits, in the same browser: all three gems, a quick break, a missed timer, the Stages list, reloading and a phone-sized layout.

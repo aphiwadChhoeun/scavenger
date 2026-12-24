@@ -89,19 +89,25 @@ export const HUNT = {
 export const RELIC_SLOTS = 3;
 
 // Relics change a rule. `gems` are positions in GEMS; each relic takes
-// `essence` of both. Hues stay clear of amber, which means weak points. The numbers in `RELIC_RULES` are used by game.js.
+// `essence` of both, plus `price`: about 2-8 minutes of income when its gems are
+// first reached. Hues stay clear of amber, which means weak points. The numbers in `RELIC_RULES` are used by game.js.
 export const RELIC_RULES = {
   twinCrit: 0.6, stormTaps: 10, hiveTap: 0.5, glassCrit: 3, echoDrones: 3,
 };
 export const RELICS = [
-  { id: 'twin', name: 'Twin Fault', hue: 160, gems: [0, 4], essence: 8, prisms: 5,
+  { id: 'twin', name: 'Twin Fault', hue: 160, gems: [0, 4], essence: 8,
+    price: { shard: 1e6, crystal: 20e3, prism: 400 },
     text: 'Two weak points at once, each dealing 40% less.' },
-  { id: 'storm', name: 'Storm Chisel', hue: 268, gems: [2, 3], essence: 8, prisms: 5,
+  { id: 'storm', name: 'Storm Chisel', hue: 268, gems: [2, 3], essence: 8,
+    price: { shard: 1e6, crystal: 2500, prism: 50 },
     text: 'Every 10th tap also sends lightning to the weak point.' },
-  { id: 'hive', name: 'Hive Core', hue: 95, gems: [1, 7], essence: 8, prisms: 15,
+  { id: 'hive', name: 'Hive Core', hue: 95, gems: [1, 7], essence: 8,
+    price: { shard: 100e6, crystal: 5e6, prism: 40e3 },
     text: 'Drones build combo and gain its bonus. Taps deal half damage.' },
-  { id: 'glass', name: 'Glass Hammer', hue: 338, gems: [5, 6], essence: 8, prisms: 15,
+  { id: 'glass', name: 'Glass Hammer', hue: 338, gems: [5, 6], essence: 8,
+    price: { shard: 50e6, crystal: 500e3, prism: 20e3 },
     text: 'Weak points deal triple damage. A normal tap ends the combo.' },
-  { id: 'echo', name: 'Echo Engine', hue: 195, gems: [8, 9], essence: 8, prisms: 40,
+  { id: 'echo', name: 'Echo Engine', hue: 195, gems: [8, 9], essence: 8,
+    price: { shard: 10e9, crystal: 100e6, prism: 4e6 },
     text: 'Drones deal triple damage, but only fire during a combo.' },
 ];

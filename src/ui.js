@@ -71,16 +71,18 @@ export function createUi(actions) {
       node.style.setProperty('--hue', GEMS[gem].hue);
       return { gem, node, amount };
     });
-    const prisms = el('b');
-    const price = el('ul', { className: 'price' }, ...costs.map((c) => c.node),
-      tint(el('li', { className: 'prisms' }, 'Prisms', prisms), 'prism'));
+    const mined = Object.entries(relic.price).map(([currency, cost]) => {
+      const amount = el('b');
+      return { currency, cost, amount, node: tint(el('li', {}, CURRENCIES[currency].name, amount), currency) };
+    });
+    const price = el('ul', { className: 'price' }, ...costs.map((c) => c.node), ...mined.map((m) => m.node));
     const button = el('button', { className: 'buy', type: 'button',
       onclick: () => (button.dataset.owned ? actions.toggleRelic(relic.id) : actions.craft(relic.id)) });
     const row = tint(el('div', { className: 'row relic' },
       relicIcon(relic), el('div', {}, el('h3', {}, relic.name, el('span', { className: 'tag', textContent: 'Equipped' })), el('p', { textContent: relic.text })), button, price), 'prism');
     row.style.setProperty('--relic', relic.hue);
     $('relic-list').append(row);
-    return { relic, row, costs, prisms, price, button };
+    return { relic, row, costs, mined, price, button };
   });
 
   const tally = GEMS.map((gem, i) => {
@@ -128,7 +130,7 @@ export function createUi(actions) {
       socket.replaceChildren(...(id ? [relicIcon(RELICS.find((relic) => relic.id === id))] : []));
     });
     setText($('relic-slots'), `${used} of ${RELIC_SLOTS} slots in use`);
-    for (const { relic, row, costs, prisms, price, button } of relicRows) {
+    for (const { relic, row, costs, mined, price, button } of relicRows) {
       const owned = state.relics[relic.id];
       const equipped = state.equipped.includes(relic.id);
       row.classList.toggle('equipped', equipped);
@@ -144,8 +146,10 @@ export function createUi(actions) {
         setText(amount, `${state.essence[gem]} / ${relic.essence}`);
         node.classList.toggle('met', state.essence[gem] >= relic.essence);
       }
-      setText(prisms, `${formatNumber(state.wallet.prism)} / ${relic.prisms}`);
-      prisms.parentNode.classList.toggle('met', state.wallet.prism >= relic.prisms);
+      for (const { currency, cost, node, amount } of mined) {
+        setText(amount, `${formatNumber(state.wallet[currency])} / ${formatNumber(cost)}`);
+        node.classList.toggle('met', state.wallet[currency] >= cost);
+      }
     }
     $('tab-relics').classList.toggle('ready', RELICS.some((relic) => canCraft(state, relic)));
   }

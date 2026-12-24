@@ -322,7 +322,8 @@ export function convert(state, recipeId, count) {
 }
 
 export function canCraft(state, relic) {
-  return !state.relics[relic.id] && state.wallet.prism >= relic.prisms
+  return !state.relics[relic.id]
+    && Object.entries(relic.price).every(([currency, cost]) => state.wallet[currency] >= cost)
     && relic.gems.every((gem) => state.essence[gem] >= relic.essence);
 }
 
@@ -330,7 +331,7 @@ export function canCraft(state, relic) {
 export function craft(state, id) {
   const relic = RELICS.find((r) => r.id === id);
   if (!relic || !canCraft(state, relic)) return false;
-  state.wallet.prism -= relic.prisms;
+  for (const [currency, cost] of Object.entries(relic.price)) state.wallet[currency] -= cost;
   for (const gem of relic.gems) state.essence[gem] -= relic.essence;
   state.relics[id] = true;
   toggleRelic(state, id);

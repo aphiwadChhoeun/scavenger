@@ -149,11 +149,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 @keyframes glint { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
 .relic.equipped .buy { border-color: hsl(var(--relic) 75% 66%); background: none; color: hsl(var(--relic) 85% 80%); }
 .price { grid-column: 1 / -1; display: grid; gap: 3px; margin: 6px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); list-style: none; font-size: 13px; color: var(--soft); }
-.price li { display: flex; align-items: center; gap: 7px; }
+.price li { display: flex; align-items: center; gap: 7px; margin: 0 -8px; padding: 2px 8px; border-radius: 6px; }
 .price li::before { content: ""; width: 9px; height: 12px; flex: none; background: var(--c); clip-path: polygon(50% 0, 100% 35%, 50% 100%, 0 35%); }
-.price .essence::before { background: hsl(var(--hue) 58% 55%); }
+.price .essence { --c: hsl(var(--hue) 58% 55%); }
 .price b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
-.price .met b { color: var(--text); }
+.price .met { color: var(--text); background: color-mix(in srgb, var(--c) 20%, transparent); box-shadow: inset 2px 0 var(--c); }
+.price .met b { color: color-mix(in srgb, var(--c) 55%, white); }
 .price .met b::after { content: " ✓"; }
 .tabs button.ready::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 0 2px 6px; border-radius: 50%; background: var(--accent); }
 

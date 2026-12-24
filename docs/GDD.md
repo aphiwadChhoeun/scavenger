@@ -118,15 +118,17 @@ The cost of the next level is base x growth^level.
 
 **Essence.** Each of the 10 gems drops its own. A break has a 10% chance, guaranteed on the 10th break of that gem without one. The first break of the newest stage always drops one. Drone breaks count, and stages 11 and up drop the same ten.
 
-**Relics.** Each is crafted once and kept. There are 3 slots, and swapping is free. A relic changes a rule rather than adding a percentage. Each costs 8 of both essences, plus prisms.
+**Relics.** Each is crafted once and kept. There are 3 slots, and swapping is free. A relic changes a rule rather than adding a percentage. Each costs 8 of both essences, plus shards, crystals and prisms.
 
-| Relic | Made from | Prisms | Effect | Suits |
-| --- | --- | --- | --- | --- |
-| Twin Fault | Geode + Peridot | 5 | Two weak points at once, each dealing 40% less | Fast aiming |
-| Storm Chisel | Sapphire + Garnet | 5 | Every 10th tap also sends lightning to the weak point | Fast tapping |
-| Hive Core | Amber + Brass Idol | 15 | Drones build combo and gain its bonus; taps deal half | Watching |
-| Glass Hammer | Rose + Glacier | 15 | Weak points deal triple; a normal tap ends the combo | Careful aiming |
-| Echo Engine | Violet Engine + Ember Crown | 40 | Drones deal triple, but only fire during a combo | Watching, with Hive Core |
+| Relic | Made from | Shards | Crystals | Prisms | Effect | Suits |
+| --- | --- | --- | --- | --- | --- | --- |
+| Twin Fault | Geode + Peridot | 1M | 20K | 400 | Two weak points at once, each dealing 40% less | Fast aiming |
+| Storm Chisel | Sapphire + Garnet | 1M | 2,500 | 50 | Every 10th tap also sends lightning to the weak point | Fast tapping |
+| Hive Core | Amber + Brass Idol | 100M | 5M | 40K | Drones build combo and gain its bonus; taps deal half | Watching |
+| Glass Hammer | Rose + Glacier | 50M | 500K | 20K | Weak points deal triple; a normal tap ends the combo | Careful aiming |
+| Echo Engine | Violet Engine + Ember Crown | 10B | 100M | 4M | Drones deal triple, but only fire during a combo | Watching, with Hive Core |
+
+**Prices** are about 2-8 minutes of simulated income when the relic's gems are first reached, so crafting competes with upgrades. They are fixed, so they become cheap for a player who returns much later; the essence still takes time.
 
 Lightning counts as a weak-point hit but does not move the weak point. Relics do not affect pay while away.
 
