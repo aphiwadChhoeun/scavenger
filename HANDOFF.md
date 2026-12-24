@@ -6,7 +6,7 @@ As of 2026-12-23, version 0.1. For whoever picks this up next, person or agent.
 
 The core loop is playable: tapping, weak points, combos, fractures, drones that can mine a second gem, ten gems with their own levels, shards, crystals and upgrade, five relics, three gem traits, a collection of ten rare finds, saving and pay while away. Exchange shows a converter machine that animates every conversion. The gem hangs in a cavern that its light reveals.
 
-**Next up:** special rules and milestones for every gem, part 2 of `/Users/achhoeun/src/agent/docs/specs/2026-12-23-gem-levels-materials.md`. It is only an outline: the owner wants to play part 1 first, then design it. GDD section 9 lists what may follow.
+**Next up:** special rules and milestones for every gem, part 2 of [the gem levels design](docs/superpowers/specs/2026-12-23-gem-levels-materials-design.md). The owner keeps a copy at `/Users/achhoeun/src/agent/docs/specs/2026-12-23-gem-levels-materials.md`, so update both together. It is only an outline: the owner wants to play part 1 first, then design it. GDD section 9 lists what may follow.
 
 The design document is [docs/GDD.md](docs/GDD.md). It covers what the game should be; this file covers the code. The owner keeps a copy at `/Users/achhoeun/src/agent/docs/specs/2026-12-22-scavenger-gdd.md`, so update both together.
 
