@@ -11,6 +11,9 @@ A browser clicker about cracking giant gems. Nothing to install and no build ste
 | `src/config.js` | Every balance number, upgrade, relic and gem |
 | `src/game.js` | The rules. No browser code; actions return events |
 | `src/gems.js` | The shape of each gem, how it cracks and breaks. No browser code |
+| `src/tastes.js` | What each gem's taste and mastery are worth. No browser code |
+| `src/targets.js` | Where holes, petals, moss and growths go on a gem. No browser code |
+| `src/looks.js` | The crystals and crown a gem gains with mastery |
 | `src/crystal.js` | The crystal and crack shaders |
 | `src/drones.js` | Where the drones are and how they move |
 | `src/dronemodels.js` | The shapes of the six drones. No browser code |

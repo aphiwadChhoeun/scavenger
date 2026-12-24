@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-22
 - **Code:** `/Users/achhoeun/src/dev/scavenger` (start with `HANDOFF.md`)
-- **Updated:** 2026-12-23, for gem levels and materials
+- **Updated:** 2026-12-24, for gem tastes and mastery
 - **Status:** version 0.1 is playable. Each section below is marked **Built**, **Planned** (in the original idea, details proposed) or **Proposed** (suggested, not decided).
 
 ## 1. Summary
@@ -67,17 +67,32 @@ The gems, in order: Verdigris Geode, Amber Heart, Drowned Sapphire, Rust Garnet,
 
 Old gems stay worth visiting because each is the only source of its material, and its next level is always a fair fight.
 
-**Gem traits.** Three gems have a trait, at every level. It lasts for the whole gem and is meant to make relic choice matter. The other seven have none.
+**Tastes.** Every gem has its own rule, from the first tap. Mastery makes it stronger. A "weak hit" below is the damage of one weak-point hit at that moment.
 
-| Gem | Trait | Rule | Suits |
+| Gem | Taste | Rule | Strength 1 / 2 / 3 |
 | --- | --- | --- | --- |
-| Glacier Core | Frozen | Taps and lightning deal 35%, drones deal double | Hive Core, Echo Engine |
-| Brass Idol | Mirrored | Drones deal 25% | Storm Chisel, Glass Hammer |
-| Ember Crown | Volatile | Triple break bonus if tapped and broken within 15 s | The strongest burst |
+| Verdigris Geode | Hollow | Each fracture leaves a hole. Taps inside deal more, and 70% of new weak points open in one | x1.5 / 1.75 / 2 |
+| Amber Heart | Sticky | A weak point stays for three hits, the second and third stronger | +25%, +50% / +40%, +80% / +50%, +100% |
+| Drowned Sapphire | Tidal | Tap damage rises and falls every 8 s, from x0.7 | up to x1.65 / 1.95 / 2.25 |
+| Rust Garnet | Corroding | Rust deals damage while a combo lives, more as it fills | 0.5 / 0.7 / 0.9 weak hits a second at full combo |
+| Moss Peridot | Overgrown | A patch of moss grows every 4 s, up to three. Each softens taps by 15%. Two taps clear one, and it bursts | 2.6 / 3.1 / 3.6 weak hits |
+| Rose Relic | Blooming | Weak points are five petals. Hitting all five bursts; if one fades, the flower starts again | 1.5 / 2 / 2.5 weak hits |
+| Glacier Core | Frozen | Taps and lightning deal 35%, drones deal more | x2 / 2.3 / 2.6 |
+| Brass Idol | Mirrored | Drones deal 25%. From strength 2, weak-point hits strike twice | second strike none / 25% / 50% |
+| Violet Engine | Wound up | 20 weak points wind it. Then every tap counts as one, up to 6 a second, and real ones deal 50% more | 3 / 3.5 / 4 s |
+| Ember Crown | Volatile | A bigger break bonus if tapped and broken within 15 s | x3 / 3.5 / 4 |
 
-The Volatile timer starts at the first damage from any source. Traits do not affect combo, fracture bonuses, or pay from drones that are away.
+The tide and moss affect taps, lightning, rust and bursts, never drones. Rust and bursts are not hits, so they build no combo. The Volatile timer starts at the first damage from any source. Pay from drones that are away ignores tastes. Keyboard taps on Moss Peridot go to the oldest patch.
 
-**Known weakness:** at a Volatile gem's outgrown levels, a tap or two always earns its bonus. It adds at most 36% to that gem's pay before Shatter, and more as Shatter rises: about 66% at level 9.
+**Mastery.** A gem's best broken level improves it for good, even when a lower level is mined.
+
+| Break level | Unlock |
+| --- | --- |
+| 5 | Taste at strength 2, and glowing veins |
+| 15 | Taste at strength 3, and small crystals growing on the gem |
+| 20 | A floating crown |
+
+**Known weakness:** at a Volatile gem's outgrown levels, a tap or two always earns its bonus. At strength 1 it adds at most 36% to that gem's pay before Shatter, and more as Shatter rises: about 66% at level 9. Strengths 2 and 3 add more and have not been measured.
 
 ## 6. Materials (Built)
 
@@ -98,16 +113,16 @@ The cost of the next level is base x 7^(gem - 1) x growth^level, in that gem's s
 
 | Gem | Upgrade | Base | Growth | Effect per level |
 | --- | --- | --- | --- | --- |
-| Verdigris Geode | Chisel | 20 | 1.32 | +1 tap damage |
-| Amber Heart | Drone | 45 | 1.42 | +80 damage per volley |
-| Drowned Sapphire | Fault lens | 130 | 1.56 | +1x weak-point damage |
-| Rust Garnet | Rhythm | 130 | 1.49 | +5 maximum combo. +0.05 s combo time, up to level 25 |
-| Moss Peridot | Resonance | 80 | 6 | All damage x1.25 (compounds) |
-| Rose Relic | Rich veins | 340 | 4.1 | +25% shards from everything |
-| Glacier Core | Overclock | 240 | 1.85 | Drones fire 15% faster (compounds) |
-| Brass Idol | Night shift | 80 | 2 | +2 hours of pay while the game is closed |
-| Violet Engine | Long haul | 40 | 1.6 | Closes a tenth of the gap between away pay and full pay |
-| Ember Crown | Shatter | 30 | 1.8 | +20% shards from fractures and breaks |
+| Verdigris Geode | Chisel | 24 | 1.32 | +1 tap damage |
+| Amber Heart | Drone | 100 | 1.42 | +80 damage per volley |
+| Drowned Sapphire | Fault lens | 260 | 1.56 | +1x weak-point damage |
+| Rust Garnet | Rhythm | 235 | 1.49 | +5 maximum combo. +0.05 s combo time, up to level 25 |
+| Moss Peridot | Resonance | 215 | 6 | All damage x1.25 (compounds) |
+| Rose Relic | Rich veins | 810 | 4.1 | +25% shards from everything |
+| Glacier Core | Overclock | 570 | 1.85 | Drones fire 15% faster (compounds) |
+| Brass Idol | Night shift | 160 | 2 | +2 hours of pay while the game is closed |
+| Violet Engine | Long haul | 94 | 1.6 | Closes a tenth of the gap between away pay and full pay |
+| Ember Crown | Shatter | 59 | 1.8 | +20% shards from fractures and breaks |
 
 **Crystal levels.** Every 10th level costs crystals, at twice the ordinary price, and is a bigger jump. It doubles Chisel and Drone damage. For the other upgrades it counts as three levels.
 
@@ -170,7 +185,7 @@ A gem hiding a find is sized to take a typical player at least 18 seconds; slow 
 
 ## 9. Later layers
 
-1. **Special rules and milestones (Planned).** Part 2 of gem levels. Each of the seven gems without a trait gets one, and every 5th level the gem visibly changes and its rule gets stronger. Design it after playing part 1.
+1. **Coatings (Planned).** Mastery 10 unlocks a coating that gives another gem this one's taste, paid for in its crystals. Part 2 of [the mastery design](superpowers/specs/2026-12-24-gem-mastery-coatings-design.md), to be planned after the owner has played part 1.
 2. **Prestige (Proposed).** Reset gems, materials and upgrades for a permanent currency and skill tree. Relics are kept.
 3. **Boss artifacts (Proposed).** A timed gem at certain levels.
 
@@ -178,22 +193,22 @@ A gem hiding a find is sized to take a typical player at least 18 seconds; slow 
 
 ## 10. Pacing
 
-From `npm run simulate`, which taps 4 times a second, hits the weak point on 30% of taps, wears no relics, and chooses gems and upgrades by what they are worth. After 2 hours:
+From `npm run simulate`, which taps 4 times a second, hits the weak point on 30% of taps, plays each gem's taste, wears no relics, and chooses gems and upgrades by what they are worth. After 2 hours:
 
 | Gem | Opened at | Share of time | Level reached |
 | --- | --- | --- | --- |
-| Verdigris Geode | start | 25% | 19 |
-| Amber Heart | 0.5 min | 3% | 16 |
-| Drowned Sapphire | 1.1 min | 9% | 14 |
-| Rust Garnet | 2.4 min | 8% | 12 |
-| Moss Peridot | 6.1 min | 22% | 12 |
-| Rose Relic | 11 min | 7% | 9 |
-| Glacier Core | 19 min | 9% | 7 |
-| Brass Idol | 37 min | 11% | 6 |
-| Violet Engine | 55 min | 2% | 4 |
-| Ember Crown | 101 min | 3% | 2 |
+| Verdigris Geode | start | 27% | 18 |
+| Amber Heart | 0.6 min | 4% | 16 |
+| Drowned Sapphire | 1.2 min | 10% | 14 |
+| Rust Garnet | 2.8 min | 8% | 13 |
+| Moss Peridot | 7.1 min | 25% | 13 |
+| Rose Relic | 12 min | 9% | 10 |
+| Glacier Core | 21 min | 5% | 7 |
+| Brass Idol | 46 min | 8% | 6 |
+| Violet Engine | 61 min | 2% | 4 |
+| Ember Crown | 108 min | 2% | 2 |
 
-Always sending the drones away ends with about 0.8 to 1 times the damage of always keeping them, across five kinds of simulated player. Given the choice, the simulated player always keeps them.
+Always sending the drones away ends with about 1 times the damage of always keeping them, across five kinds of simulated player. Given the choice, the simulated player always keeps them.
 
 Real players will be slower. **No one has playtested this pacing yet.**
 

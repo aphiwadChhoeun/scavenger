@@ -90,7 +90,7 @@ export const TRAITS = {
 
 `GEMS[i].trait`, in order: hollow, sticky, tidal, corroding, overgrown, blooming, frozen, mirrored, wound, volatile. When `echo` is above 0, Mirrored's text becomes `Drones deal a quarter. Weak points strike twice.`
 
-- [ ] **Step 1: Write the failing tests** in `test/tastes.test.js`
+- [x] **Step 1: Write the failing tests** in `test/tastes.test.js`
 
 ```js
 test('mastery follows the best level broken', () => {
@@ -120,11 +120,11 @@ test('taste progress is not saved, and older saves load', () => {
 });
 ```
 
-- [ ] **Step 2:** Run `node --test test/tastes.test.js`. Expected: FAIL, `tastes.js` not found.
-- [ ] **Step 3:** Add the data, `tastes.js`, and the state fields. Change every caller of `gemTrait` in `game.js`, `scene.js`, `ui.js` and `tools/simulate.js` to the new signature. In `strength()` and `huntLevel()` the level argument no longer affects the taste.
-- [ ] **Step 4:** In `test/traits.test.js`, replace the first test with one that checks the three old gems at `best` 0: Frozen `tap` 0.35 and `drone` 2, Mirrored `drone` 0.25, Volatile `seconds` 15 and `breakBonus` 3. Leave the others as they are.
-- [ ] **Step 5:** Run `npm test`. Expected: all pass.
-- [ ] **Step 6:** Commit: `Give every gem a taste that grows with mastery`
+- [x] **Step 2:** Run `node --test test/tastes.test.js`. Expected: FAIL, `tastes.js` not found.
+- [x] **Step 3:** Add the data, `tastes.js`, and the state fields. Change every caller of `gemTrait` in `game.js`, `scene.js`, `ui.js` and `tools/simulate.js` to the new signature. In `strength()` and `huntLevel()` the level argument no longer affects the taste.
+- [x] **Step 4:** In `test/traits.test.js`, replace the first test with one that checks the three old gems at `best` 0: Frozen `tap` 0.35 and `drone` 2, Mirrored `drone` 0.25, Volatile `seconds` 15 and `breakBonus` 3. Leave the others as they are.
+- [x] **Step 5:** Run `npm test`. Expected: all pass.
+- [x] **Step 6:** Commit: `Give every gem a taste that grows with mastery`
 
 ---
 
@@ -150,7 +150,7 @@ Rules the tests do not show:
 - **Wound up:** `budget` refills at `rate` a second up to 2, and each rushed tap spends 1. A tap with no budget is ordinary, but still does not end a Glass Hammer combo. Real weak points need no budget. `rush` counts down in `tick()` only while a gem is there.
 - **Clearing:** `resetGem()` clears `stick`, `petals`, `moss` and `mossTimer`. `goToGem()` also clears `wind`, `rush` and `budget`. The tide always keeps running.
 
-- [ ] **Step 1: Write the failing tests.** `at(gem, best = 0)` returns a state with all gems open, that `best`, level 40 health, and the player there.
+- [x] **Step 1: Write the failing tests.** `at(gem, best = 0)` returns a state with all gems open, that `best`, level 40 health, and the player there.
 
 ```js
 test('a hole multiplies a tap, and adds to a weak point', () => {
@@ -230,10 +230,10 @@ test('a break says when it reaches a mastery step', () => {
 });
 ```
 
-- [ ] **Step 2:** Run `node --test test/tastes.test.js`. Expected: the new tests FAIL.
-- [ ] **Step 3:** Implement in `game.js`.
-- [ ] **Step 4:** Run `npm test`. Expected: all pass.
-- [ ] **Step 5:** Commit: `Add the tastes that change aiming`
+- [x] **Step 2:** Run `node --test test/tastes.test.js`. Expected: the new tests FAIL.
+- [x] **Step 3:** Implement in `game.js`.
+- [x] **Step 4:** Run `npm test`. Expected: all pass.
+- [x] **Step 5:** Commit: `Add the tastes that change aiming`
 
 ---
 
@@ -253,7 +253,7 @@ Rules the tests do not show:
 - Rust is dealt every 0.5 s: `0.5 * rust * (combo / comboMax)` weak hits. If it breaks the gem, drones do not fire in that step.
 - A tap on moss is not a weak hit and does not end a Glass Hammer combo. Its second hit clears the patch, then the burst uses the softening that is left.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test('the tide runs from low to high and back', () => {
@@ -317,10 +317,10 @@ test('a long gap leaves nothing piled up', () => {
 });
 ```
 
-- [ ] **Step 2:** Run `node --test test/tastes.test.js`. Expected: the new tests FAIL.
-- [ ] **Step 3:** Implement. `tick()` returns early in several places today; restructure it so time-based tastes run even with no drones.
-- [ ] **Step 4:** Run `npm test`. Expected: all pass. Tests that tap on Drowned Sapphire may need the tide set first; do not loosen their assertions.
-- [ ] **Step 5:** Commit: `Add the tide, rust and moss`
+- [x] **Step 2:** Run `node --test test/tastes.test.js`. Expected: the new tests FAIL.
+- [x] **Step 3:** Implement. `tick()` returns early in several places today; restructure it so time-based tastes run even with no drones.
+- [x] **Step 4:** Run `npm test`. Expected: all pass. Tests that tap on Drowned Sapphire may need the tide set first; do not loosen their assertions.
+- [x] **Step 5:** Commit: `Add the tide, rust and moss`
 
 ---
 
@@ -347,7 +347,7 @@ With `base = taps * (1 - weakShare + weakShare * crit)` and `w = taps * weakShar
 
 The simulated player taps the oldest moss with its next ordinary tap, hits petals in order, and lands a `near` share of its weak hits in a hole once there is one.
 
-- [ ] **Step 1: Write the failing tests** in `test/balance.test.js`
+- [x] **Step 1: Write the failing tests** in `test/balance.test.js`
 
 ```js
 const mixed = { tapsPerSecond: 4, weakShare: 0.3 }, watcher = { tapsPerSecond: 0, weakShare: 0 };
@@ -368,11 +368,11 @@ test('no new taste slows a player who only watches', () => {
 
 And in `test/tastes.test.js`: `expectedGain` is 1 for all ten tastes with `taps: 0`, and finite for `weakShare` 0 and 1.
 
-- [ ] **Step 2:** Run `node --test test/balance.test.js`. Expected: FAIL, `tasteGain` is not exported.
-- [ ] **Step 3:** Implement both functions and teach the simulated player the tastes.
-- [ ] **Step 4: Tune.** Run `npm test` and `npm run simulate`. Change taste numbers first, then `UPGRADES` prices, until the new tests and every existing balance test pass. Do not change a test's limits. If they cannot all be met, stop and report which conflict.
-- [ ] **Step 5:** Write the final numbers into the design's tables.
-- [ ] **Step 6:** Commit: `Balance the gem tastes`
+- [x] **Step 2:** Run `node --test test/balance.test.js`. Expected: FAIL, `tasteGain` is not exported.
+- [x] **Step 3:** Implement both functions and teach the simulated player the tastes.
+- [x] **Step 4: Tune.** Run `npm test` and `npm run simulate`. Change taste numbers first, then `UPGRADES` prices, until the new tests and every existing balance test pass. Do not change a test's limits. If they cannot all be met, stop and report which conflict.
+- [x] **Step 5:** Write the final numbers into the design's tables.
+- [x] **Step 6:** Commit: `Balance the gem tastes`
 
 ---
 
@@ -391,18 +391,18 @@ Holes, sticky points, petals and moss, on screen and under the finger.
 - `scene.update(dt, elapsed)` returns the indexes of weak points that faded unhit. `main.js` calls `game.lapse()` for each.
 - Keyboard taps in `main.js` become `game.tap(state, { blind: true })`.
 
-- [ ] **Step 1: Write the failing tests** for all ten gems with `seededRandom(1)`: `holeSpots` returns 0, 1, 2 and 3 spots at levels 0-3, each on a surface with `normal[2] > 0`; `flowerSpots` returns five on the surface, at least 0.3 apart; `mossSpot` keeps 0.35 from two given spots at level 0; the same seed gives the same places.
-- [ ] **Step 2:** Run `node --test test/targets.test.js`. Expected: FAIL, `targets.js` not found.
-- [ ] **Step 3:** Implement `targets.js`. Run the tests again. Expected: PASS.
-- [ ] **Step 4:** Wire the scene.
+- [x] **Step 1: Write the failing tests** for all ten gems with `seededRandom(1)`: `holeSpots` returns 0, 1, 2 and 3 spots at levels 0-3, each on a surface with `normal[2] > 0`; `flowerSpots` returns five on the surface, at least 0.3 apart; `mossSpot` keeps 0.35 from two given spots at level 0; the same seed gives the same places.
+- [x] **Step 2:** Run `node --test test/targets.test.js`. Expected: FAIL, `targets.js` not found.
+- [x] **Step 3:** Implement `targets.js`. Run the tests again. Expected: PASS.
+- [x] **Step 4:** Wire the scene.
   - Move a weak point only when `event.point !== null && !event.held`. A held point restarts its age.
   - On a Blooming gem, lit weak points are the first unhit petals, one or two with Twin Fault, fewer when fewer are left. Other petals are drawn faintly. A burst or a lapse makes a new flower.
   - New weak points avoid moss. On a Hollow gem with a hole, a new one opens inside a hole with chance `near`.
   - Moss follows `state.taste.moss` by `id`, not events, so patches that grew behind the Exchange tab appear on return.
   - Work holes out from the gem's current fracture, so a reload puts them back.
-- [ ] **Step 5:** Draw them: a lit cavity for a hole; three marks on a sticky point's ring that go out one by one; petals around a small centre; moss with a clear edge that thins after one tap. Only weak points are amber.
-- [ ] **Step 6:** Check in the browser with `?debug`, on gems 0, 1, 4 and 5: each target can be hit where it is drawn, a faded petal restarts the flower, and there are no console errors. Repeat at 375 x 812 and with Twin Fault equipped.
-- [ ] **Step 7:** Run `npm test`. Expected: all pass. Commit: `Show holes, sticky points, petals and moss`
+- [x] **Step 5:** Draw them: a lit cavity for a hole; three marks on a sticky point's ring that go out one by one; petals around a small centre; moss with a clear edge that thins after one tap. Only weak points are amber.
+- [x] **Step 6:** Check in the browser with `?debug`, on gems 0, 1, 4 and 5: each target can be hit where it is drawn, a faded petal restarts the flower, and there are no console errors. Repeat at 375 x 812 and with Twin Fault equipped.
+- [x] **Step 7:** Run `npm test`. Expected: all pass. Commit: `Show holes, sticky points, petals and moss`
 
 ---
 
@@ -412,14 +412,14 @@ Holes, sticky points, petals and moss, on screen and under the finger.
 
 **Interfaces:** Consumes `state.taste`, `tideAt()` and the events from Tasks 2 and 3. Produces crystal shader uniforms `water` (height in the gem, -1 to 1, or -2 for none) and `rust` (0 to 1).
 
-- [ ] **Step 1:** Add `burst` to the tests in `test/cavelight.test.js`: it lights the cave more than a weak hit and less than a fracture. Run it. Expected: FAIL. Add it to `HITS`. Expected: PASS.
-- [ ] **Step 2:** Tide: a bright water line inside the gem at the height `tideAt()` gives. With reduced motion the line still moves, without ripples.
-- [ ] **Step 3:** Rust: colour spreads from the cracks with `combo / comboMax`. It must not look like the leak of a rare find.
-- [ ] **Step 4:** Winding: a ring around the gem fills with `wind / winds`. While `rush` is above 0 it spins and drains. With reduced motion it only drains.
-- [ ] **Step 5:** Events. `burst`: ring, shards and a damage number at the moss or the flower's centre. `echo`: a smaller number beside the first, 0.08 s later. `rust`: a small number every other time, so numbers do not crowd. `wound`: a flash of the ring.
-- [ ] **Step 6:** Sounds, each under 0.6 s and quieter than a weak hit: a rising note for each sticky hit and petal, a chord for a burst, a click for each wind, a whirr for `wound`, a rustle when moss grows or is tapped, and a soft wash at high water. Rust is silent.
-- [ ] **Step 7:** Check gems 2, 3, 7 (with `best` 5) and 8 in the browser, then again with reduced motion. No console errors.
-- [ ] **Step 8:** Run `npm test`. Expected: all pass. Commit: `Show the tide, rust, winding and bursts`
+- [x] **Step 1:** Add `burst` to the tests in `test/cavelight.test.js`: it lights the cave more than a weak hit and less than a fracture. Run it. Expected: FAIL. Add it to `HITS`. Expected: PASS.
+- [x] **Step 2:** Tide: a bright water line inside the gem at the height `tideAt()` gives. With reduced motion the line still moves, without ripples.
+- [x] **Step 3:** Rust: colour spreads from the cracks with `combo / comboMax`. It must not look like the leak of a rare find.
+- [x] **Step 4:** Winding: a ring around the gem fills with `wind / winds`. While `rush` is above 0 it spins and drains. With reduced motion it only drains.
+- [x] **Step 5:** Events. `burst`: ring, shards and a damage number at the moss or the flower's centre. `echo`: a smaller number beside the first, 0.08 s later. `rust`: a small number every other time, so numbers do not crowd. `wound`: a flash of the ring.
+- [x] **Step 6:** Sounds, each under 0.6 s and quieter than a weak hit: a rising note for each sticky hit and petal, a chord for a burst, a click for each wind, a whirr for `wound`, a rustle when moss grows or is tapped, and a soft wash at high water. Rust is silent.
+- [x] **Step 7:** Check gems 2, 3, 7 (with `best` 5) and 8 in the browser, then again with reduced motion. No console errors.
+- [x] **Step 8:** Run `npm test`. Expected: all pass. Commit: `Show the tide, rust, winding and bursts`
 
 ---
 
@@ -429,12 +429,12 @@ Holes, sticky points, petals and moss, on screen and under the finger.
 
 **Interfaces:** Consumes `lookAt(best)`. Produces `createLooks(): { group, setGem(gem, index, stage), setLevel(solids), pose(time, calm), dispose() }`. `group` is added to `holder`.
 
-- [ ] **Step 1:** Stage 1: a crystal shader uniform `veins` (0 or 1) that draws glowing veins in the gem's colour.
-- [ ] **Step 2:** Stage 2: 8 to 12 small crystals on the surface, instanced, placed from a seed. Any whose surface breaks away disappears with it. They stay inside the gem's outline as the player sees it, and never cover a weak point.
-- [ ] **Step 3:** Stage 3: a crown of floating shards above the gem, instanced. It turns slowly, or stays still with reduced motion.
-- [ ] **Step 4:** Each stage includes the ones before it. A new look arrives with the next copy, not at the break.
-- [ ] **Step 5:** Check all ten gems at `best` 0, 5, 15 and 20: stages are easy to tell apart, a hiding gem looks like any other, and weak points stay readable on Amber Heart and Brass Idol. Compare frame time with `main` in a visible tab, at stage 3 with 12 drones. It must still hold the screen's refresh rate.
-- [ ] **Step 6:** Run `npm test`. Expected: all pass. Commit: `Give gems a new look at mastery 5, 15 and 20`
+- [x] **Step 1:** Stage 1: a crystal shader uniform `veins` (0 or 1) that draws glowing veins in the gem's colour.
+- [x] **Step 2:** Stage 2: 8 to 12 small crystals on the surface, instanced, placed from a seed. Any whose surface breaks away disappears with it. They stay inside the gem's outline as the player sees it, and never cover a weak point.
+- [x] **Step 3:** Stage 3: a crown of floating shards above the gem, instanced. It turns slowly, or stays still with reduced motion.
+- [x] **Step 4:** Each stage includes the ones before it. A new look arrives with the next copy, not at the break.
+- [x] **Step 5:** Check all ten gems at `best` 0, 5, 15 and 20: stages are easy to tell apart, a hiding gem looks like any other, and weak points stay readable on Amber Heart and Brass Idol. Compare frame time with `main` in a visible tab, at stage 3 with 12 drones. It must still hold the screen's refresh rate.
+- [x] **Step 6:** Run `npm test`. Expected: all pass. Commit: `Give gems a new look at mastery 5, 15 and 20`
 
 ---
 
@@ -444,18 +444,18 @@ Holes, sticky points, petals and moss, on screen and under the finger.
 
 **Interfaces:** Consumes `gemTrait(state, gem)`, `nextUnlock(best)`, `MASTERY`, the `break` event's `mastery` and `state.toldMastery`.
 
-- [ ] **Step 1:** Beside the gem, show the taste's name and text at its current strength. The Volatile timer still works.
-- [ ] **Step 2:** In the Gems tab, each open gem shows its taste, its text and a track of 5, 15 and 20 with reached steps filled. The line below reads:
+- [x] **Step 1:** Beside the gem, show the taste's name and text at its current strength. The Volatile timer still works.
+- [x] **Step 2:** In the Gems tab, each open gem shows its taste, its text and a track of 5, 15 and 20 with reached steps filled. The line below reads:
   - `Next: break level 5 for a stronger Hollow and a new look`, and the same for 15
   - `Next: break level 20 for the final look`
   - `Mastered`
   
   The track has a text label for screen readers. Locked gems stay hidden.
-- [ ] **Step 3:** The message when a break reaches a step: `Verdigris Geode mastery 5: Hollow is stronger, and it has a new look.` At 20: `Verdigris Geode mastery 20: its final look.` It uses `news` in `main.js`, so it waits for a reveal, and shows even if Exchange is open.
-- [ ] **Step 4:** A mastery break is fuller: a second ring, more shards and three more notes, with the same 1.1 s wait.
-- [ ] **Step 5:** On load, if `toldMastery` is false and any `best` is 5 or more, show for 9 s: `Every gem now has its own taste, and yours have mastery from the levels you broke. See the Gems tab.` Then set `toldMastery` and save. If no gem qualifies, set it quietly.
-- [ ] **Step 6:** Check in the browser: an existing save shows the message once and keeps its progress; the track at `best` 0, 5, 15 and 20; a phone-sized layout; nothing mentions coatings.
-- [ ] **Step 7:** Run `npm test`. Expected: all pass. Commit: `Show tastes and mastery on the page`
+- [x] **Step 3:** The message when a break reaches a step: `Verdigris Geode mastery 5: Hollow is stronger, and it has a new look.` At 20: `Verdigris Geode mastery 20: its final look.` It uses `news` in `main.js`, so it waits for a reveal, and shows even if Exchange is open.
+- [x] **Step 4:** A mastery break is fuller: a second ring, more shards and three more notes, with the same 1.1 s wait.
+- [x] **Step 5:** On load, if `toldMastery` is false and any `best` is 5 or more, show for 9 s: `Every gem now has its own taste, and yours have mastery from the levels you broke. See the Gems tab.` Then set `toldMastery` and save. If no gem qualifies, set it quietly.
+- [x] **Step 6:** Check in the browser: an existing save shows the message once and keeps its progress; the track at `best` 0, 5, 15 and 20; a phone-sized layout; nothing mentions coatings.
+- [x] **Step 7:** Run `npm test`. Expected: all pass. Commit: `Show tastes and mastery on the page`
 
 ---
 
@@ -463,8 +463,8 @@ Holes, sticky points, petals and moss, on screen and under the finger.
 
 **Files:** Modify `docs/GDD.md`, `HANDOFF.md`, `README.md`, the design.
 
-- [ ] **Step 1:** Play from a new game for at least ten minutes in the browser at normal speed. Then visit all ten gems on a debug save, with each relic equipped once, a rare find on Rose Relic and Moss Peridot, and Exchange opened in the middle of each.
-- [ ] **Step 2:** Run `npm test` and `npm run simulate`. Expected: all pass, and the tenth gem opens at 90-150 minutes.
-- [ ] **Step 3:** Update GDD sections 4, 5, 9 and 10 with the new rules and measured pacing, the README's file table, and the handoff: the new files, `gemTrait`'s new signature, how to add a taste, what was checked and what was not. Mark part 1 built in the design. The owner's copies under `/Users/achhoeun` are not on this machine, so tell the owner they need updating.
-- [ ] **Step 4:** Commit: `Document gem tastes and mastery`
-- [ ] **Step 5:** Hand over to the owner to play before part 2 is planned.
+- [x] **Step 1:** Play from a new game for at least ten minutes in the browser at normal speed. Then visit all ten gems on a debug save, with each relic equipped once, a rare find on Rose Relic and Moss Peridot, and Exchange opened in the middle of each.
+- [x] **Step 2:** Run `npm test` and `npm run simulate`. Expected: all pass, and the tenth gem opens at 90-150 minutes.
+- [x] **Step 3:** Update GDD sections 4, 5, 9 and 10 with the new rules and measured pacing, the README's file table, and the handoff: the new files, `gemTrait`'s new signature, how to add a taste, what was checked and what was not. Mark part 1 built in the design. The owner's copies under `/Users/achhoeun` are not on this machine, so tell the owner they need updating.
+- [x] **Step 4:** Commit: `Document gem tastes and mastery`
+- [x] **Step 5:** Hand over to the owner to play before part 2 is planned.

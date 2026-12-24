@@ -1,12 +1,12 @@
 # Handoff
 
-As of 2026-12-23, version 0.1. For whoever picks this up next, person or agent.
+As of 2026-12-24, version 0.1. For whoever picks this up next, person or agent.
 
 ## Where things stand
 
-The core loop is playable: tapping, weak points, combos, fractures, drones that can mine a second gem, ten gems with their own levels, shards, crystals and upgrade, five relics, three gem traits, a collection of ten rare finds, saving and pay while away. Exchange shows a converter machine that animates every conversion. The gem hangs in a cavern that its light reveals.
+The core loop is playable: tapping, weak points, combos, fractures, drones that can mine a second gem, ten gems with their own levels, shards, crystals and upgrade, a taste for every gem that grows with mastery, five relics, a collection of ten rare finds, saving and pay while away. Exchange shows a converter machine that animates every conversion. The gem hangs in a cavern that its light reveals.
 
-**Next up:** special rules and milestones for every gem, part 2 of [the gem levels design](docs/superpowers/specs/2026-12-23-gem-levels-materials-design.md). The owner keeps a copy at `/Users/achhoeun/src/agent/docs/specs/2026-12-23-gem-levels-materials.md`, so update both together. It is only an outline: the owner wants to play part 1 first, then design it. GDD section 9 lists what may follow.
+**Next up:** coatings, part 2 of [the mastery design](docs/superpowers/specs/2026-12-24-gem-mastery-coatings-design.md). The owner wants to play part 1 first, so ask how it felt before planning it. GDD section 9 lists what may follow. The owner keeps copies of the GDD and the gem levels design at `/Users/achhoeun/src/agent/docs/specs/`; those copies were not updated for tastes.
 
 The design document is [docs/GDD.md](docs/GDD.md). It covers what the game should be; this file covers the code. The owner keeps a copy at `/Users/achhoeun/src/agent/docs/specs/2026-12-22-scavenger-gdd.md`, so update both together.
 
@@ -38,7 +38,12 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - `upgradeCost()` returns a currency and an amount: every 10th level costs crystals. `effective()` turns a level into what it is worth, since those count for more.
 - `storage.js` opens the save. It copies a version 1 save to `scavenger-save-v1` before starting a new game, and turns saving off if that copy fails.
 - Relic effects are in `derive()`, `tap()` and `tick()` in `game.js`. `tick()` takes an optional `random` function, so tests can control rare finds.
-- Gem traits are `TRAITS` in `config.js`, named by a gem's `trait`. `gemTrait(gem, level)` looks one up; the level is not used yet and is there for part 2. `game.js` applies them in `strike()`, `tick()` and `dealDamage()`, not in `derive()`, so pay while away ignores them. Hit events carry `scale`, the trait's damage multiplier, which `scene.js` and `audio.js` use to dull weakened hits. The Volatile timer is `state.fuse`; a damaged gem loads with it spent, so reloading cannot restart it.
+- A gem's taste is its `trait` in the code. The numbers are `TRAITS` in `config.js`; a list holds one value for each strength. `gemTrait(state, gem)` in `game.js` returns the values for that gem's mastery, which comes from `best`. Pay while away ignores tastes. The Volatile timer is `state.fuse`; a damaged gem loads with it spent, so reloading cannot restart it.
+- What a player builds up on a gem (moss, petals, winding, the tide) is `state.taste`, from `freshTaste()`. It is not saved, on purpose. `strike()`, `scrape()` and `runTaste()` in `game.js` change it.
+- `scene.js` places targets and reports what a tap hit through `hitTest()`; the rules decide what that means. `scene.update()` returns weak points that faded, and `main.js` passes them to `game.lapse()`. `match()` in `scene.js` follows the state rather than events, so moss that grew behind Exchange is there on return.
+- Damage events carry `scale`, which `scene.js` and `audio.js` use to dull weakened hits. Hits also carry `step`: how far along a flower, a sticky point or the winding is.
+- `expectedGain()` in `tastes.js` estimates what a taste is worth, to size gems and for the simulator. Update it when a taste changes.
+- Mastery looks: the veins are in the crystal shader, the rest in `looks.js`. A new look waits for the next copy.
 - The gem is a set of convex solids built in `gems.js`. `crystal.js` traces light through each one, using its faces as shader inputs. A solid can have at most `MAX_FACES` faces; the tests check this.
 - Drones are drawn as instanced parts in `drones.js`; `scene.js` places their lasers. At most 12 are shown. After that, each level gives one drone the next of six looks, until level 72. `LOOKS` names them, and `createModels()` in `dronemodels.js` has their shapes in the same order: a body, parts that move, fans, flames and where the laser leaves. Looks come from the drone level, so nothing extra is saved. `arrival()` moves them in and out when they are sent away.
 - All solid drone parts share one shader in `dronelight.js`. `Kit` in `dronemodels.js` works out how far each point is from a hard edge, and the shader draws worn edges and panel lines from that, so there are no textures. `drones.light()` is told the gem's light each frame.
@@ -66,7 +71,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - **New upgrade:** add it to `UPGRADES`, then use its level in `derive()` in `game.js`. Its row and save field appear automatically. The interface expects one upgrade for each gem.
 - **New relic:** add it to `RELICS` with two `gems` and a `price` in crystals of each, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
 - **New drone look:** add it to `LOOKS` and add its model to `createModels()`. The tests check its size and that its outline differs from the others.
-- **New trait:** add it to `TRAITS` and name it on a gem in `GEMS`. `tap`, `drone`, or `seconds` with `breakBonus` work without other changes, and its label appears automatically.
+- **New taste:** add it to `TRAITS` and name it on a gem in `GEMS`. `tap`, `drone`, or `seconds` with `breakBonus` work without other changes, and so does its label. Anything new also needs `expectedGain()`, the player in `simulate.js` and the taste tests in `balance.test.js`.
 - **Another object:** change its drawing in `objects.js`, in the same order as `GEMS`. Then check that someone who has not been told can name it.
 - **See a find now:** open `?debug`, run `scavenger.state.sinceFind = 1e4`, then change to a gem whose find is missing.
 - **New event:** return it from `game.js`, then handle it in `play()` in `scene.js` and `audio.js`.
@@ -84,7 +89,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 127 tests pass: 35 for the core rules, 23 for rare finds, 14 for relics, 13 for gem traits, 7 for the balance targets, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 5 for how drones move, 3 for their models and 2 for the objects.
+- 169 tests pass: 35 for the core rules, 33 for tastes and mastery, 6 for where targets go, 23 for rare finds, 14 for relics, 13 for the three first traits, 9 for the balance targets, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 5 for how drones move, 3 for their models and 2 for the objects.
 - Balance, by simulation only: the targets in the gem levels spec, for a mixed player and four others.
 
 Gem levels and materials, in the desktop app's built-in browser with no console errors:
@@ -97,6 +102,16 @@ Gem levels and materials, in the desktop app's built-in browser with no console 
 - The message and shards for a closed game, for drones sent to another gem and past the time limit.
 - Ten game-minutes from a new game, played by a script using the page's own buttons and taps, on a clock it drove itself: four gems opened, 77 upgrades, 30 changes of gem and one rare find.
 - In about two minutes of real-time play the usual frame took 8.3 ms, or 120 a second. The picture had lowered its resolution to 75% by then, while the pane was being hidden and shown and other work was running, so measure it again on a quiet machine.
+
+Gem tastes and mastery, in the same browser with no console errors, on a clock driven by a script because the pane was hidden:
+
+- Every taste on its gem, with taps at the places drawn, Twin Fault on Amber Heart and Rose Relic, and a petal left to fade.
+- All ten gems at mastery 20, most at 5 and 15, the mastery message, the one-time message for an older save, reduced motion and a phone-sized layout.
+- All ten gems with three relics and twelve drones, Exchange opened midway, and a break. Rare finds on Moss Peridot and Rose Relic. Clearing moss with the keyboard.
+- Ten game-minutes from a new game with random aim: four gems opened and no errors.
+- A frame took about 6.6 ms with twelve drones, the same with and without the mastery looks.
+
+Not checked for tastes: play by a person or in real time, how the new sounds sound, and frame rate in a visible window.
 
 Drones, in the same browser with no console errors: all six looks and mixed fleets, seven of the ten gems, firing, the bounce off Brass Idol, sent away, recalled and upgraded, forced reduced motion, a phone-sized layout, and Exchange and back. On integrated AMD graphics at about 1000 x 750 a frame with twelve took 6.3 to 7.4 ms, 0.5 to 1.2 ms more than the old drones and about 2 to 3 ms more than none.
 

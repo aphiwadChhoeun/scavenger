@@ -1,6 +1,6 @@
 # Gem mastery and coatings
 
-- **Status:** approved by the owner on 2026-12-24, not built yet
+- **Status:** approved by the owner on 2026-12-24. **Part 1 (tastes and mastery) built** the same day; coatings not planned yet
 - **Replaces:** part 2 of [2026-12-23-gem-levels-materials-design.md](2026-12-23-gem-levels-materials-design.md), which was only an outline
 - **Read first:** `HANDOFF.md` and `docs/GDD.md`
 
