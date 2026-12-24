@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GEMS } from '../src/config.js';
 import { buildGem, frontHit, seededRandom } from '../src/gems.js';
-import { flowerSpots, growthSpots, holeSpots, mossSpot } from '../src/targets.js';
+import { flowerSpots, growthSpots, holePoint, holeSpots, mossSpot } from '../src/targets.js';
 
 const gems = GEMS.map((_, i) => buildGem(i + 1));
 const gap = (a, b) => Math.hypot(a.point[0] - b.point[0], a.point[1] - b.point[1]);
@@ -57,4 +57,25 @@ test('growths sit on the gem and stay inside its outline', () => {
       assert.ok(frontHit(gem.levels[0], point[0] + normal[0] * size, point[1] + normal[1] * size), GEMS[i].name);
     }
   });
+});
+test('a weak point can follow another in the same hole, far enough away to need new aim', () => {
+  const random = seededRandom(3);
+  for (const gem of gems) {
+    for (let level = 1; level <= 3; level++) {
+      const holes = holeSpots(gem, level);
+      let from = null;
+      for (let move = 0; move < 100; move++) {
+        const next = holePoint(gem.levels[level], holes, from, [], random);
+        assert.ok(next, `level ${level}, move ${move}`);
+        onSurface(gem.levels[level], next);
+        assert.ok(holes.some((hole) => gap(hole, next) <= 0.15));
+        if (from) assert.ok(gap(from, next) >= 0.2);
+        from = next;
+      }
+    }
+  }
+});
+test('two weak points do not crowd into one hole', () => {
+  const holes = holeSpots(gems[0], 1);
+  assert.equal(holePoint(gems[0].levels[1], holes, null, [holes[0]], seededRandom(1)), null);
 });

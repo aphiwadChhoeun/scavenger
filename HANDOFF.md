@@ -89,7 +89,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 169 tests pass: 35 for the core rules, 33 for tastes and mastery, 6 for where targets go, 23 for rare finds, 14 for relics, 13 for the three first traits, 9 for the balance targets, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 5 for how drones move, 3 for their models and 2 for the objects.
+- 171 tests pass: 35 for the core rules, 33 for tastes and mastery, 8 for where targets go, 23 for rare finds, 15 for relics, 13 for the three first traits, 9 for the balance targets, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 5 for how drones move, 3 for their models and 2 for the objects.
 - Balance, by simulation only: the targets in the gem levels spec, for a mixed player and four others.
 
 Gem levels and materials, in the desktop app's built-in browser with no console errors:

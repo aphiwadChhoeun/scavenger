@@ -31,6 +31,23 @@ export function holeSpots(gem, level) {
   });
 }
 
+/**
+ * A place for a weak point inside one of the holes, or null. It may share a hole
+ * with `from`, the point it replaces, but not close enough to hit with the same
+ * aim. It keeps clear of the `others` on the gem.
+ */
+export function holePoint(solids, holes, from, others, random) {
+  const gap = (a, b) => Math.hypot(a.point[0] - b.point[0], a.point[1] - b.point[1]);
+  const free = holes.filter((hole) => others.every((other) => gap(hole, other) >= 0.4));
+  for (let tries = 0; free.length && tries < 60; tries++) {
+    const { point: [x, y] } = free[Math.floor(random() * free.length)];
+    const angle = random() * TAU, r = 0.11 + random() * 0.03; // off the middle, so there is always room on the far side
+    const spot = spotAt(solids, x + Math.cos(angle) * r, y + Math.sin(angle) * r);
+    if (spot && (!from || gap(spot, from) >= 0.2)) return spot;
+  }
+  return null;
+}
+
 /** Five petals in a ring, somewhere the whole ring fits. */
 export function flowerSpots(solids, random) {
   for (let tries = 0; tries < 120; tries++) {

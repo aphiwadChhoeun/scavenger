@@ -227,11 +227,12 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvas);
 
+/** Pay for time away. Returns what to tell the player, or null. */
 function payOffline(seconds) {
   const pay = game.collectOffline(state, seconds);
-  if (!pay) return;
+  if (!pay) return null;
   const limit = pay.capped ? ' (the limit)' : '';
-  ui.toast(`Your drones mined ${formatNumber(pay.shards)} ${GEMS[pay.gem].name} shards in ${formatDuration(pay.seconds)}${limit}.`, 6);
+  return `Your drones mined ${formatNumber(pay.shards)} ${GEMS[pay.gem].name} shards in ${formatDuration(pay.seconds)}${limit}.`;
 }
 
 let last = performance.now();
@@ -241,7 +242,8 @@ function frame(now) {
   const elapsed = Math.max(0, (now - last) / 1000);
   last = now;
   if (elapsed >= 60) {
-    payOffline(elapsed); // the tab was in the background, where frames stop
+    const paid = payOffline(elapsed); // the tab was in the background, where frames stop
+    if (paid) ui.toast(paid, 6);
   } else if (!unseen && !(state.reveal && view === 'exchange')) { // a reveal waits to be watched
     game.advance(state, elapsed, handle);
   }
@@ -267,16 +269,15 @@ function frame(now) {
 
 resize();
 ui.updateSlow(state);
-payOffline((Date.now() - state.lastSeen) / 1000);
-save();
-if (opened.replaced && opened.canSave) ui.toast('Scavenger has changed: every gem now has its own levels and materials, so a new game has begun.', 9);
-if (!state.toldMastery) {
-  if (state.gems.some(({ best }) => best >= MASTERY.looks[0])) {
-    ui.toast('Every gem now has its own taste, and yours have mastery from the levels you broke. See the Gems tab.', 9);
-  }
-  state.toldMastery = true;
-  save();
+// Shown together, as there is room for one message.
+const welcome = [payOffline((Date.now() - state.lastSeen) / 1000)];
+if (opened.replaced && opened.canSave) welcome.push('Scavenger has changed: every gem now has its own levels and materials, so a new game has begun.');
+if (!state.toldMastery && state.gems.some(({ best }) => best >= MASTERY.looks[0])) {
+  welcome.push('Every gem now has its own taste, and yours have mastery from the levels you broke. See the Gems tab.');
 }
+state.toldMastery = true;
+if (welcome.some(Boolean)) ui.toast(welcome.filter(Boolean).join(' '), 9);
+save(); // last, so a warning that saves are blocked is not covered
 setInterval(() => { if (!document.hidden) save(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 window.addEventListener('pagehide', () => { if (!document.hidden) save(); });

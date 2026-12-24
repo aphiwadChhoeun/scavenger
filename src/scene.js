@@ -8,7 +8,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { FRACTURES, GEMS, HUNT, RELICS, RELIC_RULES } from './config.js';
 import { derive, dronesAt, gemTrait, maxHp } from './game.js';
-import { MOSS_GAP, flowerSpots, holeSpots, mossSpot } from './targets.js';
+import { MOSS_GAP, flowerSpots, holePoint, holeSpots, mossSpot } from './targets.js';
 import { lookAt, tasteOf, tideAt } from './tastes.js';
 import { createLooks } from './looks.js';
 import { formatNumber } from './format.js';
@@ -307,7 +307,7 @@ export function createScene(canvas, overlay) {
     for (const [id, spot] of mossSpots) if (gone(spot)) mossSpots.delete(id); // `match` finds it a new place
   }
 
-  const moveWeakPoint = (i) => { weaks[i] = newWeakPoint(); };
+  const moveWeakPoint = (i) => { weaks[i] = newWeakPoint(weaks[i]); };
 
   function resetWeakPoints() {
     weaks = [];
@@ -344,12 +344,12 @@ export function createScene(canvas, overlay) {
   }
 
   /** A spot facing the player, with solid gem all around it, away from the current ones. */
-  function newWeakPoint() {
+  function newWeakPoint(from = null) {
     const solids = gem.levels[level];
     let fallback = null;
     if (Math.random() < (trait.near ?? 0)) {
-      const free = holes.filter((hole) => weaks.every((weak) => near(hole, weak) >= 0.4));
-      if (free.length) return { point: free[Math.floor(Math.random() * free.length)].point, age: 0, spin: rand(0, TAU) };
+      const spot = holePoint(solids, holes, from, weaks.filter((weak) => weak !== from), Math.random);
+      if (spot) return { ...spot, age: 0, spin: rand(0, TAU) };
     }
     for (let tries = 0; tries < 80; tries++) {
       const a = rand(0, TAU);
