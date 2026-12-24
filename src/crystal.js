@@ -34,6 +34,7 @@ const GEM_FRAGMENT = /* glsl */ `
   uniform vec4 weak[${MAX_WEAK}]; // position of each weak point, and its strength
   uniform vec4 water;  // the tide inside: its height, how much it shows, its ripple, and time
   uniform float rust;  // how much of the surface has corroded
+  uniform float veins; // 1 on a gem with mastery
   uniform mat4 modelMatrix;
   varying vec3 vPos;
   varying vec3 vNormal;
@@ -173,6 +174,10 @@ const GEM_FRAGMENT = /* glsl */ `
     }
 
     color += bevel * (tint * 0.3 + 0.02) * (0.6 + 0.8 * max(n.y, 0.0));
+    if (veins > 0.0) {
+      float vein = abs(mottle(vPos * 3.4 + 7.0) - 0.5 + (mottle(vPos * 11.0) - 0.5) * 0.12);
+      color += veins * (glow * 1.1 + 0.12) * (exp(-vein * vein * 9000.0) + 0.25 * exp(-vein * vein * 500.0));
+    }
     if (water.y > 0.0) {
       float over = vPos.y - water.x - water.z * sin(vPos.x * 11.0 + water.w * 2.4) * 0.02;
       color += water.y * (glow * 0.16 * step(over, 0.0) + vec3(0.65, 0.9, 1.0) * 1.3 * exp(-over * over * 2200.0));

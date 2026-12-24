@@ -58,3 +58,18 @@ export function mossSpot(solids, avoid, random) {
   }
   return best ?? inward(solids, 0.01, 0);
 }
+
+/** Where small crystals grow, which way they point and how long they are. */
+export function growthSpots(solids, count, random) {
+  const growths = [];
+  for (let tries = 0; tries < 600 && growths.length < count; tries++) {
+    const angle = random() * TAU, r = 0.3 + random() * 0.6;
+    const hit = frontHit(solids, Math.cos(angle) * r, Math.sin(angle) * r);
+    if (!hit || hit.normal[2] < 0.15) continue;
+    const { point, normal } = hit, size = 0.17 + random() * 0.13;
+    if (!frontHit(solids, point[0] + normal[0] * size, point[1] + normal[1] * size)) continue;
+    if (growths.some((other) => Math.hypot(other.point[0] - point[0], other.point[1] - point[1]) < 0.2)) continue;
+    growths.push({ point, normal, size });
+  }
+  return growths;
+}

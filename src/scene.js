@@ -9,7 +9,8 @@ import * as THREE from '../vendor/three/three.module.js';
 import { FRACTURES, GEMS, HUNT, RELICS, RELIC_RULES } from './config.js';
 import { derive, dronesAt, gemTrait, maxHp } from './game.js';
 import { MOSS_GAP, flowerSpots, holeSpots, mossSpot } from './targets.js';
-import { tasteOf, tideAt } from './tastes.js';
+import { lookAt, tasteOf, tideAt } from './tastes.js';
+import { createLooks } from './looks.js';
 import { formatNumber } from './format.js';
 import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, leakHue, moveSolid } from './gems.js';
 import { createCracks, crystalMesh, dispose, weakLights } from './crystal.js';
@@ -120,7 +121,8 @@ export function createScene(canvas, overlay) {
   const relics = createRelics();
   const holder = new THREE.Group(); // the gem and its cracks
   const cracks = createCracks();
-  holder.add(cracks.group);
+  const looks = createLooks();
+  holder.add(cracks.group, looks.group);
   const shardMesh = new THREE.InstancedMesh(
     new THREE.TetrahedronGeometry(1).scale(0.7, 1.25, 0.5),
     new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.25, metalness: 0.1 }),
@@ -151,6 +153,7 @@ export function createScene(canvas, overlay) {
     weak: { value: weakLights() },
     water: { value: new THREE.Vector4() },
     rust: { value: 0 },
+    veins: { value: 0 },
   };
 
   const shards = [];
@@ -181,6 +184,7 @@ export function createScene(canvas, overlay) {
   let weaks = []; // a weak point on a flower also has the number of its `petal`
   let trait = {}, taste = null; // the gem's rules, and what the player has built up on it
   let wanted = 1; // weak points to show at once
+  let stage = 0, dressed = false; // the look being worn, and whether it is up to date
   let rusted = 0; // how much rust shows; eases towards the combo
   let rustLumps = 0;
   let flower = null; // the petals' spots, on a Blooming gem
@@ -291,6 +295,7 @@ export function createScene(canvas, overlay) {
     gemMeshes = gem.levels[level].map((solid) => crystalMesh(solid, look, null, true));
     holder.add(...gemMeshes);
     drawCracks();
+    looks.setLevel(gem.levels[level]);
     holes = trait.hole ? holeSpots(gem, level) : [];
     // Move anything whose surface has just gone.
     const gone = ({ point: [x, y, z] }) => {
@@ -646,6 +651,7 @@ export function createScene(canvas, overlay) {
     intro = 0.45;
     tilt.x = tilt.y = tilt.vx = tilt.vy = 0;
     clearCracks();
+    dressed = false;
     mossSpots.clear();
     setLevel(0);
     resetWeakPoints();
@@ -676,8 +682,18 @@ export function createScene(canvas, overlay) {
       flower = null;
       weaks = [];
       setGem(state.gem);
+      dressed = false;
       intro = 0.45;
       tilt.x = tilt.y = tilt.vx = tilt.vy = 0;
+    }
+    // A new look waits for the next copy, but erased progress shows at once.
+    const next = lookAt(state.gems[state.gem].best);
+    if (next < stage || (!dressed && state.respawn <= 0)) {
+      stage = next;
+      dressed = true;
+      look.veins.value = stage >= 1 ? 1 : 0;
+      looks.setGem(gem, state.gem, stage);
+      looks.setLevel(gem.levels[level]);
     }
     if (flower) lightPetals();
     else if (trait.petals || weaks.length !== wanted) resetWeakPoints();
@@ -865,6 +881,7 @@ export function createScene(canvas, overlay) {
     shardMesh.count = shards.length;
     shardMesh.instanceMatrix.needsUpdate = true;
     if (shardMesh.instanceColor) shardMesh.instanceColor.needsUpdate = true;
+    looks.pose(time, calmQuery.matches);
     placeBeams();
     render();
   }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GEMS } from '../src/config.js';
 import { buildGem, frontHit, seededRandom } from '../src/gems.js';
-import { flowerSpots, holeSpots, mossSpot } from '../src/targets.js';
+import { flowerSpots, growthSpots, holeSpots, mossSpot } from '../src/targets.js';
 
 const gems = GEMS.map((_, i) => buildGem(i + 1));
 const gap = (a, b) => Math.hypot(a.point[0] - b.point[0], a.point[1] - b.point[1]);
@@ -47,4 +47,14 @@ test('the same luck gives the same places', () => {
 });
 test('holes stay well inside the outline', () => {
   for (const gem of gems) for (const { point } of holeSpots(gem, 3)) assert.ok(Math.hypot(point[0], point[1]) <= 0.6 + 1e-9);
+});
+test('growths sit on the gem and stay inside its outline', () => {
+  gems.forEach((gem, i) => {
+    const growths = growthSpots(gem.levels[0], 10, seededRandom(i + 1));
+    assert.ok(growths.length >= 8 && growths.length <= 12, `${GEMS[i].name}: ${growths.length}`);
+    for (const { point, normal, size } of growths) {
+      onSurface(gem.levels[0], { point });
+      assert.ok(frontHit(gem.levels[0], point[0] + normal[0] * size, point[1] + normal[1] * size), GEMS[i].name);
+    }
+  });
 });
