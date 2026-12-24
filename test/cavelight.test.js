@@ -13,7 +13,7 @@ test('bigger events change the cave more', () => {
 
 test('drones and unknown events leave the cave alone', () => {
   assert.equal(answer('drone'), null);
-  assert.equal(answer('essence'), null);
+  assert.equal(answer('unknown'), null);
 });
 
 test('reduced motion has no flashes, shockwaves or falling stones', () => {

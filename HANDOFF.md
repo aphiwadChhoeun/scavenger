@@ -4,9 +4,9 @@ As of 2026-12-23, version 0.1. For whoever picks this up next, person or agent.
 
 ## Where things stand
 
-The core loop is playable: tapping, weak points, combos, fractures, drones, three currencies, eight upgrades, stages, essence drops, five relics, three gem traits, a collection of ten rare finds, saving and pay while away. Exchange shows a converter machine that animates every conversion. The gem hangs in a cavern that its light reveals.
+The core loop is playable: tapping, weak points, combos, fractures, drones that can mine a second gem, ten gems with their own levels, shards, crystals and upgrade, five relics, three gem traits, a collection of ten rare finds, saving and pay while away. Exchange shows a converter machine that animates every conversion. The gem hangs in a cavern that its light reveals.
 
-**Next up:** not decided. GDD section 9 lists proposals, and question 1 in section 12 sets their order. Agree the details with the owner before building.
+**Next up:** special rules and milestones for every gem, part 2 of `/Users/achhoeun/src/agent/docs/specs/2026-12-23-gem-levels-materials.md`. It is only an outline: the owner wants to play part 1 first, then design it. GDD section 9 lists what may follow.
 
 The design document is [docs/GDD.md](docs/GDD.md). It covers what the game should be; this file covers the code. The owner keeps a copy at `/Users/achhoeun/src/agent/docs/specs/2026-12-22-scavenger-gdd.md`, so update both together.
 
@@ -16,11 +16,11 @@ The design document is [docs/GDD.md](docs/GDD.md). It covers what the game shoul
 | --- | --- |
 | `npm start` | Serves the game at http://localhost:5180 |
 | `npm test` | Rules tests, using Node's built-in runner |
-| `npm run simulate` | Prints stage times for a simple player. Add minutes with `-- 120` |
+| `npm run simulate` | Prints when each gem opens and how long is spent on it, for a simple player. Add minutes with `-- 120` |
 
 There is nothing to install and no build step. Opening `index.html` directly does not work, because browsers block JavaScript modules on `file://`.
 
-Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state.wallet.shard = 1e6` gives you a million shards.
+Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state.gems[0].shard = 1e6` gives you a million Verdigris shards.
 
 ## How it fits together
 
@@ -33,19 +33,22 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - `scene.js` and `ui.js` never change game state. Player actions go through `main.js`.
 - The weak point's position lives in `scene.js`. The rules are only told whether a tap hit it.
 - All balance numbers are in `config.js`.
-- Relic effects are in `derive()`, `tap()` and `tick()` in `game.js`. `tap()` and `tick()` take an optional `random` function, so tests can control drops.
-- Gem traits are `TRAITS` in `config.js`, named by a gem's `trait`. `game.js` applies them in `strike()`, `tick()` and `dealDamage()`, not in `derive()`, so pay while away ignores them. Hit events carry `scale`, the trait's damage multiplier, which `scene.js` and `audio.js` use to dull weakened hits. The Volatile timer is `state.fuse`; a damaged gem loads with it spent, so reloading cannot restart it.
+- A gem is a position in `GEMS`, 0 to 9. `state.gem` is the one being mined, `state.open` counts the open ones, and `state.gems[i]` holds each one's `level`, `best` broken level, `shard` and `crystal`. Upgrade `i` is paid for by gem `i`.
+- `state.drones` is the gem they were sent to, or `null` while they follow the player. Ask `dronesAt(state, gem)` whether they are fighting there. `awayRate()` is what they earn elsewhere, open or closed.
+- `upgradeCost()` returns a currency and an amount: every 10th level costs crystals. `effective()` turns a level into what it is worth, since those count for more.
+- `storage.js` opens the save. It copies a version 1 save to `scavenger-save-v1` before starting a new game, and turns saving off if that copy fails.
+- Relic effects are in `derive()`, `tap()` and `tick()` in `game.js`. `tick()` takes an optional `random` function, so tests can control rare finds.
+- Gem traits are `TRAITS` in `config.js`, named by a gem's `trait`. `gemTrait(gem, level)` looks one up; the level is not used yet and is there for part 2. `game.js` applies them in `strike()`, `tick()` and `dealDamage()`, not in `derive()`, so pay while away ignores them. Hit events carry `scale`, the trait's damage multiplier, which `scene.js` and `audio.js` use to dull weakened hits. The Volatile timer is `state.fuse`; a damaged gem loads with it spent, so reloading cannot restart it.
 - The gem is a set of convex solids built in `gems.js`. `crystal.js` traces light through each one, using its faces as shader inputs. A solid can have at most `MAX_FACES` faces; the tests check this.
-- Drones are drawn as instanced parts in `drones.js`; `scene.js` places their lasers. At most 12 are shown. After that, each level gives one drone the next of six looks, until level 72. `LOOKS` holds the paint colours, and each part in `createDrones()` says which looks have it. Looks come from the drone level, so nothing extra is saved.
+- Drones are drawn as instanced parts in `drones.js`; `scene.js` places their lasers. At most 12 are shown. After that, each level gives one drone the next of six looks, until level 72. `LOOKS` holds the paint colours, and each part in `createDrones()` says which looks have it. Looks come from the drone level, so nothing extra is saved. `arrival()` moves them in and out when they are sent away.
 - Equipped relics circle the gem as artifacts, modelled in `relics.js`. How brightly each burns comes from `power()` in `scene.js`: Storm Chisel brightens as it charges, and Echo Engine dims without a combo. Each relic's `hue` in `config.js` colours its artifact and its card.
-- Essence shows in three places: beside the stage number (the current gem), in the Relics tab (all ten) and in the Stages list.
 - Cracks are paths from `growCracks()` in `gems.js`, revealed as health falls. `scene.js` starts each new burst where the player hit; those spots are not saved, so a reload redraws the cracks in their usual places.
-- Rare finds: the numbers are `HUNT` in `config.js`. `arrive()` in `game.js` rolls when a gem appears, using hunting time, and `hiding` marks gems holding a find. Such a gem may have extra health, so use `maxHp(state)`, not `stageHp(state.stage)`, for the current gem. `strength()` sizes it.
+- Rare finds: the numbers are `HUNT` in `config.js`. `arrive()` in `game.js` rolls when a gem appears, using hunting time, and `hiding` marks gems holding a find. Such a gem may have extra health, so use `maxHp(state)`, not `levelHp()`, for the current gem. `strength()` sizes it.
 - Breaking one returns a `find` event and sets `state.reveal`. The wait for the next gem, `respawn`, then times the whole reveal in `scene.js`.
 - A stone is `createStone()` in `stone.js`: the gem's solids, drawn by the crystal shader with `OBJECT` defined. The object is a flat drawing from `objects.js` used as a mask. It is bent much less than real light would be, so it can be recognised.
 - `drawer.js` is the collection screen. It has its own small WebGL canvas, copied into each space. If drones free a find while it is open, `main.js` holds those events and stops the game until it closes, so the reveal is never missed.
 - `main.js` holds the `view`: the gem (`scene.js`) or the converter machine (`exchange.js`). They share one renderer and only one is drawn. While the machine is in view, gem events are not played, and `scene.resume()` tidies the gem up on return.
-- The machine only shows conversions; `game.convert()` has already moved the currency. `conversion.js` times the blows and joins repeated clicks. `reactor.js` is the model: an `Assembly` joins its parts into one mesh per material, so add parts there rather than as separate meshes.
+- The machine only shows conversions; `game.convert()` has already moved the material. `conversion.js` times the blows and joins repeated clicks. `reactor.js` is the model: an `Assembly` joins its parts into one mesh per material, so add parts there rather than as separate meshes.
 - The machine's picture goes through `bloom.js`, in linear colour. It uses a compact format and FXAA because 4x MSAA doubled the frame time on integrated graphics. The floor reflection is the machine drawn again upside down.
 - If a find is freed while the machine is in view, the game waits, as it does behind the drawer. `unseen` in `main.js` holds the events.
 - The cave is `cavern.js`. `strike()` in `scene.js` tells it about each hit, and `HITS` in `cavelight.js` sets how strongly it answers. Drones are left out on purpose, so volleys stay calm.
@@ -59,19 +62,19 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 ## Common changes
 
 - **Balance or a new gem:** edit `config.js`, then run the simulator. A new gem also needs a model: add a function to `MODELS` in `gems.js`, in the same order as `GEMS`.
-- **New upgrade:** add it to `UPGRADES`, then use its level in `derive()` in `game.js`. Its row and save field appear automatically.
-- **New relic:** add it to `RELICS` with a `price` in all three currencies, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
+- **New upgrade:** add it to `UPGRADES`, then use its level in `derive()` in `game.js`. Its row and save field appear automatically. The interface expects one upgrade for each gem.
+- **New relic:** add it to `RELICS` with two `gems` and a `price` in crystals of each, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
 - **New trait:** add it to `TRAITS` and name it on a gem in `GEMS`. `tap`, `drone`, or `seconds` with `breakBonus` work without other changes, and its label appears automatically.
 - **Another object:** change its drawing in `objects.js`, in the same order as `GEMS`. Then check that someone who has not been told can name it.
-- **See a find now:** open `?debug`, run `scavenger.state.sinceFind = 1e4`, then change to a stage whose find is missing.
+- **See a find now:** open `?debug`, run `scavenger.state.sinceFind = 1e4`, then change to a gem whose find is missing.
 - **New event:** return it from `game.js`, then handle it in `play()` in `scene.js` and `audio.js`.
 - **New saved field:** add it to `newState()` *and* `deserialize()`. Anything `deserialize()` does not copy is lost on reload.
 
 ## Watch out for
 
-- **Changing `SAVE_VERSION` erases players' progress.** There is no migration: a save from another version is rejected, then overwritten at startup. Write a migration before raising it. New fields with a safe default don't need a new version.
-- **The economy can run away to infinity.** Read the comment above `UPGRADES` before changing damage or costs. The simulator stops at stage 100 if it happens.
-- **Numbers overflow** at around stage 510, where gem health exceeds what JavaScript can store. Normal play is nowhere near this.
+- **Changing `SAVE_VERSION` erases players' progress.** There is no migration. `storage.js` backs up a version 1 save and starts again, because the owner chose that for gem levels. Before raising it, decide what happens to version 2 saves and extend `storage.js`. New fields with a safe default don't need a new version.
+- **The economy can run away to infinity.** Read the comment above `UPGRADES` before changing damage or costs. The balance tests fail if it happens within ten hours.
+- **Numbers overflow** where gem health exceeds what JavaScript can store, at about level 600. Normal play is nowhere near this.
 - **Two open tabs overwrite each other's saves.** The last one to save wins.
 - **Pay while away trusts the device clock,** so it can be cheated. That's fine for a single-player game.
 - **The scene lowers its own resolution** when frames are slow, and undoes it if that did not help. `scavenger.scene.stats` and `scavenger.exchange.stats` show the current scale.
@@ -79,13 +82,25 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 88 tests pass: 5 for the cave's light, 7 for the timing of conversions, 11 for the core rules, 17 for drops and relics, 13 for gem traits, 23 for rare finds, 7 for the gem models and cracks, 2 for the objects, and 3 for which look each drone has.
-- In the desktop app's built-in browser: tapping, breaking, buying, converting, stage changes, reloading, pay while away and a phone-sized layout, with no console errors.
-- Relics, in the same browser: a drop, crafting, full slots, two weak points, lightning, reloading and a phone-sized layout. Hive Core, Echo Engine and the combined balance were checked by tests and simulation only.
-- Gem traits, in the same browser: all three gems, a quick break, a missed timer, the Stages list, reloading and a phone-sized layout.
-- Rare finds, in the same browser: the leak, the reveal and skipping it, changing stage midway, forced reduced motion, a find freed behind the open drawer, reloading then, 0 to 10 finds, keyboard use, a phone-sized layout and Erase progress. It ran at 120 frames a second, in the reveal and in the drawer with all ten.
+- 123 tests pass: 35 for the core rules, 23 for rare finds, 14 for relics, 13 for gem traits, 7 for the balance targets, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 4 for the drones and 2 for the objects.
+- Balance, by simulation only: the targets in the gem levels spec, for a mixed player and four others.
+
+Gem levels and materials, in the desktop app's built-in browser with no console errors:
+
+- An old save is backed up and replaced, and is left alone if the backup fails.
+- Tapping, opening a gem, changing level and gem, ordinary and crystal upgrades, reloading, crafting a relic and Erase progress.
+- Drones sent away, recalled, joined and bought while away, their flight, and the same with reduced motion forced.
+- The converter machine in the colours of all ten gems, orders for two gems, leaving midway, and a find freed behind it.
+- The Gems tab, the collection's Mine button and a phone-sized layout.
+- PLAYTHROUGH
+
+Checked before gem levels, and only partly repeated since:
+
+- Relics: full slots, two weak points, lightning. Echo Engine and the combined balance were checked by tests and simulation only.
+- Gem traits, in the same browser: all three gems, a quick break, a missed timer, reloading and a phone-sized layout.
+- Rare finds, in the same browser: the leak, the reveal and skipping it, changing gem midway, forced reduced motion, a find freed behind the open drawer, reloading then, 0 to 10 finds, keyboard use, a phone-sized layout and Erase progress. It ran at 120 frames a second, in the reveal and in the drawer with all ten.
 - A fresh reader shown only a picture named all ten objects, though it called the moth a butterfly first. The mask, lantern, gear and seedling were the least certain.
 - The cavern, in the same browser: all ten gems, taps, weak points, fractures and breaks, all five relics, the first and last drone looks, a rare find from leak to reveal, leaving for Exchange mid-break, forced reduced motion, a phone-sized and a very wide layout, and the lowest picture quality. It held 120 frames a second on an M3 Pro at 1226 x 1598 with fast tapping and breaks: 9.4 ms was the slowest frame, and drawing took about 4 ms.
-- The converter machine, in the same browser: all three order sizes, quick clicks on both currencies, leaving midway, a find freed behind it and behind the drawer on top of it, leaving midway through a reveal, forced reduced motion, keyboard tabs and a phone-sized layout. It ran at a steady 60 frames a second at 1360 x 820 on integrated AMD graphics, taking about 13 ms a frame.
+- The converter machine, in the same browser: all three order sizes, quick clicks, leaving midway, a find freed behind it and behind the drawer on top of it, leaving midway through a reveal, forced reduced motion, keyboard tabs and a phone-sized layout. It ran at a steady 60 frames a second at 1360 x 820 on integrated AMD graphics, taking about 13 ms a frame.
 
-**Not checked:** the cavern's speed on integrated AMD graphics (before it, this view took about 2 ms there), how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode outside the rare finds, and pacing with real players. `scene.js`, `exchange.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.
+**Not checked:** a message for pay while the game was closed in the browser since gem levels, the cavern's speed on integrated AMD graphics (before it, this view took about 2 ms there), how the sound sounds, real phones (the 3D gem makes this matter more), Safari and Firefox, reduced-motion mode outside the rare finds, and pacing with real players. `scene.js`, `exchange.js`, `ui.js`, `audio.js` and `main.js` have no automated tests.

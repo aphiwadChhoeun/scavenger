@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { advance, gaugeLevel, start } from '../src/conversion.js';
 
+// Orders are named by what they make; two gems' crystals are two kinds.
 const crystal = (count, size) => ({ from: 'shard', to: 'crystal', count, size });
-const prism = (count, size) => ({ from: 'crystal', to: 'prism', count, size });
+const other = (count, size) => ({ from: 'shard', to: 'other', count, size });
 
 /** Run until the machine is idle, and list what it hit. */
 function play(run, step = 1 / 60) {
@@ -44,10 +45,10 @@ test('a repeat click adds to the order without delaying it', () => {
 
 test('an order for another gem waits its turn', () => {
   let run = start(null, crystal(2, 'pulse'));
-  run = start(run, prism(1, 'pulse'));
-  run = start(run, prism(1, 'surge'));
+  run = start(run, other(1, 'pulse'));
+  run = start(run, other(1, 'surge'));
   run = start(run, crystal(3, 'pulse'));
-  assert.deepEqual(finals(play(run)).map((hit) => [hit.to, hit.count]), [['crystal', 5], ['prism', 2]]);
+  assert.deepEqual(finals(play(run)).map((hit) => [hit.to, hit.count]), [['crystal', 5], ['other', 2]]);
 });
 
 test('a click after the strike starts again', () => {
