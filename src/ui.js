@@ -203,9 +203,7 @@ export function createUi(actions) {
   /** The gem's trait and, on a Volatile gem, how long is left to earn its bonus. */
   function updateTrait(state) {
     const trait = gemTrait(state);
-    $('gem-trait').hidden = $('trait-text').hidden = !trait;
-    $('fuse').hidden = !trait?.seconds;
-    if (!trait) return;
+    $('fuse').hidden = !trait.seconds;
     setText($('gem-trait'), trait.name);
     let text = trait.text;
     if (trait.seconds) {

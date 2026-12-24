@@ -38,3 +38,8 @@ export const freshTaste = () => ({
   mossId: 0, // the last patch's
   rustTimer: 0,
 });
+
+/** What the tide multiplies the player's damage by, or 1 for a gem without one. */
+export const tideAt = ({ cycle, low, high }, seconds) => (cycle
+  ? low + (high - low) * (0.5 - 0.5 * Math.cos((2 * Math.PI * seconds) / cycle))
+  : 1);

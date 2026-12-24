@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as g from '../src/game.js';
 import { GEMS } from '../src/config.js';
-import { freshTaste, lookAt, nextUnlock, strengthAt, tasteOf } from '../src/tastes.js';
+import { freshTaste, lookAt, nextUnlock, strengthAt, tasteOf, tideAt } from '../src/tastes.js';
 
 test('mastery follows the best level broken', () => {
   assert.deepEqual([0, 4, 5, 14, 15, 40].map(strengthAt), [1, 1, 2, 2, 3, 3]);
@@ -164,4 +164,97 @@ test('a break says when it reaches a mastery step', () => {
   assert.equal(broken(4, 5), 5);
   assert.equal(broken(5, 6), null);
   assert.equal(broken(8, 5), null); // broken before
+});
+
+const volley = (s) => g.tick(s, 1, () => 1).find((e) => e.type === 'drone').damage;
+
+test('the tide runs from low to high and back', () => {
+  const taste = tasteOf(2, 1);
+  near(tideAt(taste, 0), 0.7);
+  near(tideAt(taste, 4), taste.high);
+  near(tideAt(taste, 8), 0.7);
+  assert.equal(tideAt(tasteOf(0), 4), 1);
+});
+test('the tide moves taps and leaves drones alone', () => {
+  const low = at(2), high = at(2);
+  high.taste.tide = 4;
+  near(hit(high) / hit(low), tasteOf(2, 1).high / 0.7);
+  low.upgrades.drone = high.upgrades.drone = 1;
+  near(volley(high), volley(low));
+});
+test('the tide keeps running between copies', () => {
+  const s = at(2);
+  s.hp = 1;
+  g.tap(s);
+  g.tick(s, 0.5);
+  near(s.taste.tide, 0.5);
+});
+test('rust needs a combo, and grows with it', () => {
+  const rust = (combo) => {
+    const s = at(3);
+    Object.assign(s, { combo, comboTimer: 10 });
+    return g.tick(s, 0.5).find((e) => e.type === 'rust')?.damage ?? 0;
+  };
+  assert.equal(rust(0), 0);
+  assert.ok(rust(25) > rust(10) && rust(10) > 0);
+});
+test('rust that breaks the gem stops the drones that step', () => {
+  const s = at(3, 0);
+  s.upgrades.drone = 1;
+  Object.assign(s, { combo: 25, comboTimer: 10, hp: 0.01 });
+  const types = g.tick(s, 1).map((e) => e.type);
+  assert.equal(types.filter((t) => t === 'break').length, 1);
+  assert.equal(types.includes('drone'), false);
+});
+test('moss grows to three patches and softens taps, not drones', () => {
+  const s = at(4);
+  const clean = hit(structuredClone(s));
+  g.advance(s, 59, () => {});
+  assert.equal(s.taste.moss.length, 3);
+  near(hit(s), clean * 0.55);
+  const drones = at(4), bare = at(4);
+  drones.taste.moss = s.taste.moss;
+  drones.upgrades.drone = bare.upgrades.drone = 1;
+  near(volley(drones), volley(bare));
+});
+test('two taps clear moss and it bursts', () => {
+  const s = at(4);
+  g.advance(s, 4.2, () => {});
+  const { id } = s.taste.moss[0];
+  assert.equal(g.tap(s, { moss: id }).some((e) => e.type === 'burst'), false);
+  assert.equal(g.tap(s, { moss: id }).find((e) => e.type === 'burst').id, id);
+  assert.equal(s.taste.moss.length, 0);
+});
+test('keyboard taps clear the oldest moss', () => {
+  const s = at(4);
+  g.advance(s, 8.4, () => {});
+  const [, second] = s.taste.moss;
+  g.tap(s, { blind: true });
+  g.tap(s, { blind: true });
+  assert.equal(s.taste.moss[0].id, second.id);
+});
+test('clearing moss keeps a Glass Hammer combo', () => {
+  const s = at(4);
+  s.relics.glass = true;
+  s.equipped = ['glass'];
+  g.advance(s, 4.2, () => {});
+  Object.assign(s, { combo: 5, comboTimer: 2 });
+  g.tap(s, { moss: s.taste.moss[0].id });
+  assert.equal(s.combo, 5);
+});
+test('a new copy starts without moss', () => {
+  const s = at(4);
+  g.advance(s, 9, () => {});
+  s.hp = 0.1; // softened taps are weak
+  g.tap(s);
+  g.tick(s, 2, () => 1);
+  assert.deepEqual(s.taste.moss, []);
+});
+test('a long gap leaves nothing piled up', () => {
+  for (let gem = 0; gem < 10; gem++) {
+    const s = at(gem);
+    Object.assign(s, { combo: 25, comboTimer: 2.5 });
+    g.advance(s, 59, () => {});
+    assert.ok(Number.isFinite(s.hp) && s.taste.moss.length <= 3 && s.taste.rustTimer < 0.5 && s.taste.tide <= 8);
+  }
 });
