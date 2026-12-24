@@ -30,16 +30,16 @@ export const DRONE_DAMAGE = 80; // per level, before doubling
 // 1 + ln(PAY_GROWTH) / ln(HEALTH.levelGrowth), about 1.2. It must stay below 1
 // or the economy runs away to infinity.
 export const UPGRADES = [
-  { id: 'chisel', name: 'Chisel', gem: 0, base: 20, growth: 1.32, text: '+1 tap damage. Doubles every 10 levels.' },
-  { id: 'drone', name: 'Drone', gem: 1, base: 45, growth: 1.42, text: 'Adds or upgrades a drone that mines for you. Drone damage doubles every 10 levels.' },
-  { id: 'lens', name: 'Fault lens', gem: 2, base: 130, growth: 1.56, text: '+1x damage when you hit a weak point.' },
-  { id: 'rhythm', name: 'Rhythm', gem: 3, base: 130, growth: 1.49, text: '+5 maximum combo. Combos also last a little longer, up to level 25.' },
-  { id: 'resonance', name: 'Resonance', gem: 4, base: 80, growth: 6, text: 'All damage x1.25.' },
-  { id: 'veins', name: 'Rich veins', gem: 5, base: 340, growth: 4.1, text: '+25% shards from everything.' },
-  { id: 'overclock', name: 'Overclock', gem: 6, base: 240, growth: 1.85, text: 'Drones fire 15% faster.' },
-  { id: 'nightshift', name: 'Night shift', gem: 7, base: 80, growth: 2, text: 'Drones keep working 2 more hours while the game is closed.' },
-  { id: 'haul', name: 'Long haul', gem: 8, base: 40, growth: 1.6, text: 'Drones away from you earn more. Each level closes a tenth of the gap to full pay.' },
-  { id: 'shatter', name: 'Shatter', gem: 9, base: 30, growth: 1.8, text: '+20% shards from fractures and breaks.' },
+  { id: 'chisel', name: 'Chisel', gem: 0, base: 24, growth: 1.32, text: '+1 tap damage. Doubles every 10 levels.' },
+  { id: 'drone', name: 'Drone', gem: 1, base: 100, growth: 1.42, text: 'Adds or upgrades a drone that mines for you. Drone damage doubles every 10 levels.' },
+  { id: 'lens', name: 'Fault lens', gem: 2, base: 260, growth: 1.56, text: '+1x damage when you hit a weak point.' },
+  { id: 'rhythm', name: 'Rhythm', gem: 3, base: 235, growth: 1.49, text: '+5 maximum combo. Combos also last a little longer, up to level 25.' },
+  { id: 'resonance', name: 'Resonance', gem: 4, base: 215, growth: 6, text: 'All damage x1.25.' },
+  { id: 'veins', name: 'Rich veins', gem: 5, base: 810, growth: 4.1, text: '+25% shards from everything.' },
+  { id: 'overclock', name: 'Overclock', gem: 6, base: 570, growth: 1.85, text: 'Drones fire 15% faster.' },
+  { id: 'nightshift', name: 'Night shift', gem: 7, base: 160, growth: 2, text: 'Drones keep working 2 more hours while the game is closed.' },
+  { id: 'haul', name: 'Long haul', gem: 8, base: 94, growth: 1.6, text: 'Drones away from you earn more. Each level closes a tenth of the gap to full pay.' },
+  { id: 'shatter', name: 'Shatter', gem: 9, base: 59, growth: 1.8, text: '+20% shards from fractures and breaks.' },
 ];
 
 // Breaking these levels of a gem improves it for good, whichever level is mined.
@@ -54,11 +54,11 @@ export const TRAITS = {
   hollow: { name: 'Hollow', hole: [1.5, 1.75, 2], near: 0.7, text: 'Each fracture leaves a hole. Taps inside one deal x{hole}.' },
   sticky: { name: 'Sticky', stick: [[1, 1.25, 1.5], [1, 1.4, 1.8], [1, 1.5, 2]], text: 'A weak point stays for three hits, each stronger.' },
   // The tide takes `cycle` seconds to rise and fall.
-  tidal: { name: 'Tidal', cycle: 8, low: 0.7, high: [1.6, 1.9, 2.2], text: 'Taps deal up to x{high} at high water, and less at low.' },
+  tidal: { name: 'Tidal', cycle: 8, low: 0.7, high: [1.65, 1.95, 2.25], text: 'Taps deal up to x{high} at high water, and less at low.' },
   // Weak hits a second from rust, at full combo.
-  corroding: { name: 'Corroding', rust: [0.6, 0.9, 1.2], text: 'While your combo lives, rust eats the gem.' },
+  corroding: { name: 'Corroding', rust: [0.5, 0.7, 0.9], text: 'While your combo lives, rust eats the gem.' },
   // A patch grows every `every` seconds and takes `clear` taps. `burst` is in weak hits.
-  overgrown: { name: 'Overgrown', every: 4, most: 3, soften: 0.15, clear: 2, burst: [4.2, 4.8, 5.4], text: 'Moss softens taps. Tap it away for a burst.' },
+  overgrown: { name: 'Overgrown', every: 4, most: 3, soften: 0.15, clear: 2, burst: [2.6, 3.1, 3.6], text: 'Moss softens taps. Tap it away for a burst.' },
   blooming: { name: 'Blooming', petals: 5, burst: [1.5, 2, 2.5], text: 'Hit five petals in a row for a burst.' },
   // `rate` is how many taps a second can count as weak points during the rush.
   wound: { name: 'Wound up', winds: 20, rush: [3, 3.5, 4], trueHit: 1.5, rate: 6, text: '{winds} weak points wind it up. Then every tap hits like one for {rush} s.' },

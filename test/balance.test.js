@@ -1,8 +1,8 @@
 // The balance the design asks for, checked with a simulated player.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CRYSTAL_COST, RELICS, UPGRADES } from '../src/config.js';
-import { simulate } from '../tools/simulate.js';
+import { CRYSTAL_COST, GEMS, RELICS, UPGRADES } from '../src/config.js';
+import { simulate, tasteGain } from '../tools/simulate.js';
 
 const two = simulate({ minutes: 120 });
 
@@ -40,4 +40,21 @@ test('each relic costs 2-8 minutes of income', () => {
     const minutes = (price[0] + price[1]) * CRYSTAL_COST / incomeAtLevel3[Math.max(...gems)];
     assert.ok(minutes >= 2 && minutes <= 8, `${id}: ${minutes}`);
   }
+});
+
+const mixed = { tapsPerSecond: 4, weakShare: 0.3 }, watcher = { tapsPerSecond: 0, weakShare: 0 };
+const NEW = [0, 1, 2, 3, 4, 5, 8]; // gems whose taste came with mastery
+const EARLY = { chisel: 10, drone: 0 }, LATE = { chisel: 60, lens: 30, rhythm: 30, drone: 0 };
+test('each new taste helps a mixed player by a fair amount', () => {
+  for (const gem of NEW) {
+    for (const upgrades of [EARLY, LATE]) {
+      const first = tasteGain({ gem, best: 0, player: mixed, upgrades });
+      const last = tasteGain({ gem, best: 15, player: mixed, upgrades });
+      assert.ok(first >= 1.15 && first <= 1.5, `${GEMS[gem].name} starts at ${first}`);
+      assert.ok(last > first && last <= 1.75, `${GEMS[gem].name} ends at ${last}`);
+    }
+  }
+});
+test('no new taste slows a player who only watches', () => {
+  for (const gem of NEW) assert.ok(tasteGain({ gem, best: 0, player: watcher, upgrades: { drone: 20 } }) >= 0.999, GEMS[gem].name);
 });

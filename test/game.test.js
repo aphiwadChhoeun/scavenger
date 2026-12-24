@@ -183,7 +183,7 @@ test('a break stops taps until the next gem arrives', () => {
 test('buying never overspends', () => {
   const s = g.newState();
   assert.equal(g.buy(s, 'chisel'), false);
-  s.gems[0].shard = 20;
+  s.gems[0].shard = 24;
   assert.equal(g.buy(s, 'chisel'), true);
   assert.deepEqual([s.gems[0].shard, s.upgrades.chisel], [0, 1]);
   s.gems[1].shard = 1e6;
@@ -197,9 +197,9 @@ test('every gem pays for exactly one upgrade', () => {
 });
 
 test('every 10th level costs crystals, at twice the ordinary price', () => {
-  assert.deepEqual(g.upgradeCost(up('chisel'), 0), { currency: 'shard', amount: 20 });
-  assert.deepEqual(g.upgradeCost(up('drone'), 0), { currency: 'shard', amount: 315 });
-  assert.deepEqual(g.upgradeCost(up('chisel'), 9), { currency: 'crystal', amount: Math.ceil(20 * 1.32 ** 9 * 2 / 100) });
+  assert.deepEqual(g.upgradeCost(up('chisel'), 0), { currency: 'shard', amount: 24 });
+  assert.deepEqual(g.upgradeCost(up('drone'), 0), { currency: 'shard', amount: 700 });
+  assert.deepEqual(g.upgradeCost(up('chisel'), 9), { currency: 'crystal', amount: Math.ceil(24 * 1.32 ** 9 * 2 / 100) });
   assert.equal(g.upgradeCost(up('chisel'), 10).currency, 'shard');
 });
 

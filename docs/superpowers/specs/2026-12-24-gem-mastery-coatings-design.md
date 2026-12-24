@@ -62,16 +62,16 @@ A **weak hit** below means the damage of one weak-point hit at that moment, incl
 | --- | --- | --- | --- |
 | Verdigris Geode | Hollow | Each fracture leaves a hole, up to three. Taps inside one deal more | x1.5 / 1.75 / 2 |
 | Amber Heart | Sticky | A weak point stays for three hits. The second and third deal more | +25% and +50% / +40% and +80% / +50% and +100% |
-| Drowned Sapphire | Tidal | Tap damage swings smoothly between low and high water every 8 s. Low is x0.7 | High is x1.5 / 1.75 / 2 |
-| Rust Garnet | Corroding | While a combo lives, rust deals damage every second, in proportion to how full the combo is | At full combo, 0.25 / 0.35 / 0.5 weak hits a second |
-| Moss Peridot | Overgrown | A moss patch grows every 4 s, up to three. Each softens all taps by 15%. Two taps clear a patch, and it bursts | Burst of 1 / 1.5 / 2 weak hits |
+| Drowned Sapphire | Tidal | Tap damage swings smoothly between low and high water every 8 s. Low is x0.7 | High is x1.65 / 1.95 / 2.25 |
+| Rust Garnet | Corroding | While a combo lives, rust deals damage every second, in proportion to how full the combo is | At full combo, 0.5 / 0.7 / 0.9 weak hits a second |
+| Moss Peridot | Overgrown | A moss patch grows every 4 s, up to three. Each softens all taps by 15%. Two taps clear a patch, and it bursts | Burst of 2.6 / 3.1 / 3.6 weak hits |
 | Rose Relic | Blooming | Weak points open as a flower of five petals, lit in order. Hitting all five sets off a burst. If a lit petal fades, the flower starts again | Burst of 1.5 / 2 / 2.5 weak hits |
 | Violet Engine | Wound up | 20 weak-point hits wind it fully. Then every tap is a weak-point hit for a while, and hits on the real weak point deal 50% more | Lasts 3 / 3.5 / 4 s |
 | Glacier Core | Frozen | Taps deal 35%, as today. Drones deal more | x2 / 2.3 / 2.6 |
 | Brass Idol | Mirrored | Drones deal 25%, as today. From strength 2, weak-point hits strike twice, the second time weaker | none / 25% / 50% |
 | Ember Crown | Volatile | Tapped and broken within 15 s, as today, for a bigger break bonus | x3 / 3.5 / 4 |
 
-All numbers are starting points. See Balance.
+The new tastes were tuned in the simulator on 2026-12-24. 70% of new weak points on a Hollow gem open inside a hole once there is one, because most damage comes from weak points.
 
 ### Details that matter
 
@@ -98,9 +98,9 @@ A coating gives your mining another gem's taste. It comes from a gem at mastery 
 | --- | --- | --- |
 | Verdigris | Fractures leave holes | x1.5 / 1.75 |
 | Amber | Weak points stay for three hits | +25%, +50% / +40%, +80% |
-| Sapphire | Taps swell with a tide that never goes below normal | High is x1.5 / 1.75 |
-| Garnet | Combos make rust | 0.25 / 0.35 |
-| Peridot | Moss grows but does not soften taps; clearing it bursts | 1 / 1.5 |
+| Sapphire | Taps swell with a tide that never goes below normal | High is x1.65 / 1.95 |
+| Garnet | Combos make rust | 0.5 / 0.7 |
+| Peridot | Moss grows but does not soften taps; clearing it bursts | 2.6 / 3.1 |
 | Rose | Weak points open as flowers | 1.5 / 2 |
 | Violet | Weak-point hits wind a charge | 3 / 3.5 s |
 | Glacier | Drones fighting beside you deal more | x1.4 / 1.6 |
@@ -168,7 +168,7 @@ Amber stays reserved for weak points, so none of these use it. Each taste has it
 
 ## Balance
 
-Tastes and coatings multiply damage by fixed amounts and stop at mastery 20, so they cannot compound. The numbers above are estimates and have **not** been simulated.
+Tastes and coatings multiply damage by fixed amounts and stop at mastery 20, so they cannot compound. The taste numbers above are simulated. The coating numbers are not.
 
 The final numbers are the builder's, tuned until these hold:
 

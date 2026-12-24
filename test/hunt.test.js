@@ -66,9 +66,9 @@ test('the clock needs recent taps and a missing gem', () => {
 test('a hiding gem holds for about 18 seconds of strength', () => {
   const s = hunter({ total: 1800, upgrades: { chisel: 20 } });
   g.goToGem(s, 0, never);
-  assert.equal(s.held, 14479);
-  assert.equal(g.maxHp(s), 14479);
-  assert.equal(s.hp, 14479);
+  assert.equal(s.held, 16879);
+  assert.equal(g.maxHp(s), 16879);
+  assert.equal(s.hp, 16879);
   g.goToGem(s, 9, never);
   assert.equal(g.maxHp(s), g.levelHp(9, 1));
 });
@@ -83,7 +83,7 @@ test('a gem that is already tough enough keeps its health', () => {
 test('fractures follow the raised health', () => {
   const s = hunter({ total: 1800, upgrades: { chisel: 20 } });
   g.goToGem(s, 0, never);
-  s.hp = 14479 * 0.75 + 1;
+  s.hp = 16879 * 0.75 + 1;
   assert.ok(g.tap(s, { random: never }).some((e) => e.type === 'fracture' && e.level === 1));
 });
 

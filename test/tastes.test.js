@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as g from '../src/game.js';
 import { GEMS } from '../src/config.js';
-import { freshTaste, lookAt, nextUnlock, strengthAt, tasteOf, tideAt } from '../src/tastes.js';
+import { expectedGain, freshTaste, lookAt, nextUnlock, strengthAt, tasteOf, tideAt } from '../src/tastes.js';
 
 test('mastery follows the best level broken', () => {
   assert.deepEqual([0, 4, 5, 14, 15, 40].map(strengthAt), [1, 1, 2, 2, 3, 3]);
@@ -256,5 +256,13 @@ test('a long gap leaves nothing piled up', () => {
     Object.assign(s, { combo: 25, comboTimer: 2.5 });
     g.advance(s, 59, () => {});
     assert.ok(Number.isFinite(s.hp) && s.taste.moss.length <= 3 && s.taste.rustTimer < 0.5 && s.taste.tide <= 8);
+  }
+});
+
+test('the estimated gain is safe for every kind of player', () => {
+  for (let gem = 0; gem < 10; gem++) {
+    const gain = (taps, weakShare) => expectedGain(tasteOf(gem), { taps, weakShare, crit: 4, comboShare: 0.5 });
+    assert.equal(gain(0, 0.3), 1);
+    for (const share of [0, 1]) assert.ok(gain(4, share) > 0 && Number.isFinite(gain(4, share)), GEMS[gem].name);
   }
 });

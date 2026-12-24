@@ -43,3 +43,32 @@ export const freshTaste = () => ({
 export const tideAt = ({ cycle, low, high }, seconds) => (cycle
   ? low + (high - low) * (0.5 - 0.5 * Math.cos((2 * Math.PI * seconds) / cycle))
   : 1);
+
+/**
+ * How much more damage a player's taps do here than on a gem without a taste,
+ * on average. `crit` is what a weak point multiplies by, and `comboShare` how
+ * full the combo usually is. Used to size gems and to simulate, never to deal
+ * damage. Tastes that a gem lacks leave it at 1.
+ */
+export function expectedGain(taste, { taps, weakShare, crit, comboShare }) {
+  if (!taste || taps <= 0) return 1;
+  const weak = taps * weakShare;
+  const base = taps - weak + weak * crit; // damage a second, in plain taps
+  const share = (weak * crit) / base; // how much of it comes from weak points
+  let gain = (taste.tap ?? 1) * tideAt(taste, taste.cycle / 4); // a quarter in is the average
+  if (taste.hole) gain *= 1 + share * 0.75 * taste.near * (taste.hole - 1); // no hole before the first fracture
+  if (taste.stick) gain *= 1 + share * (taste.stick.reduce((a, b) => a + b, 0) / taste.stick.length - 1);
+  if (taste.rust) gain *= 1 + (taste.rust * comboShare * crit) / base;
+  if (taste.soften) { // about one patch at a time
+    const spare = Math.max(0, 1 - taste.clear / taste.every / taps);
+    gain *= (1 - taste.soften) * (spare + (taste.burst * crit) / taste.every / base);
+  }
+  if (taste.petals) gain *= 1 + (0.8 * share * taste.burst) / taste.petals; // some petals fade first
+  if (taste.echo) gain *= 1 + share * taste.echo;
+  if (taste.winds && weak > 0) {
+    const fill = taste.winds / weak;
+    const rush = crit * (weak * taste.trueHit + Math.min(taps - weak, taste.rate));
+    gain *= (fill * base + taste.rush * rush) / ((fill + taste.rush) * base);
+  }
+  return gain;
+}

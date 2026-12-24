@@ -4,7 +4,7 @@ import {
   HEALTH, PAY_GROWTH, OPEN_LEVEL, CRYSTAL_COST, CRYSTAL_LEVEL, DRONE_DAMAGE, AWAY, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO,
   BASE_CRIT, OFFLINE, UPGRADES, GEMS, HUNT, MASTERY, RELICS, RELIC_RULES, RELIC_SLOTS,
 } from './config.js';
-import { freshTaste, strengthAt, tasteOf, tideAt } from './tastes.js';
+import { expectedGain, freshTaste, strengthAt, tasteOf, tideAt } from './tastes.js';
 
 const SAVE_VERSION = 2;
 
@@ -101,11 +101,12 @@ export function strength(state, gem = state.gem) {
   const glass = has(state, 'glass'); // its combo rarely lasts
   const combo = glass ? 0 : Math.round(derive(state).comboMax / 2);
   const stats = derive({ ...state, combo });
-  const { tap: tapScale = 1, drone: droneScale = 1 } = gemTrait(state, gem) ?? {};
-  const tap = stats.tapDamage * stats.comboBonus * tapScale;
+  const trait = gemTrait(state, gem);
+  const gain = expectedGain(trait, { taps: HUNT.tapsPerSecond, weakShare: HUNT.weakShare, crit: stats.crit, comboShare: glass ? 0 : 0.5 });
+  const tap = stats.tapDamage * stats.comboBonus * gain;
   const perTap = (1 - HUNT.weakShare) + HUNT.weakShare * stats.crit
     + (has(state, 'storm') ? stats.crit / RELIC_RULES.stormTaps : 0);
-  return HUNT.tapsPerSecond * tap * perTap + (dronesAt(state, gem) ? stats.dps * droneScale : 0);
+  return HUNT.tapsPerSecond * tap * perTap + (dronesAt(state, gem) ? stats.dps * (trait.drone ?? 1) : 0);
 }
 
 function dealDamage(state, damage, stats) {
