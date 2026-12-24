@@ -28,6 +28,9 @@ export const lookOf = (level, i, max) => Math.min(LOOKS.length - 1, Math.max(0, 
 const PAINTED = ['hull', 'ducts', 'plates']; // parts whose colour depends on the look
 
 const ease = (t) => 1 - (1 - t) ** 3;
+const FLIGHT = 0.9; // seconds to fly in or out
+/** Where a drone is after `dt`: 0 is off the screen, 1 is in its place. */
+export const arrival = (at, dt, here) => Math.min(1, Math.max(0, at + (here ? dt : -dt) / FLIGHT));
 
 /** A small lit room, so metal has something to reflect. */
 function createReflections(renderer) {
@@ -184,6 +187,7 @@ export function createDrones(renderer, max) {
     matrix: new THREE.Matrix4(),
   }));
   let shown = 0;
+  let present = true;
   let last = 0;
 
   const at = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3();
@@ -193,10 +197,13 @@ export function createDrones(renderer, max) {
   /**
    * Place the drones for an upgrade `level`. `charge` runs from 0 to 1 between
    * shots, and `edge` is how far the side of the screen is from the gem.
+   * When they are not `here`, they fly off, or shrink if motion is reduced.
    * Returns the drones that just changed look in front of the player.
    */
-  function pose(level, time, charge, edge, calm) {
-    const count = Math.min(level, max);
+  function pose(level, time, charge, edge, calm, here = true) {
+    present = here;
+    const gone = !here && drones.every((d) => d.arrived === 0);
+    const count = gone ? 0 : Math.min(level, max);
     const changed = [];
     const dt = Math.min(Math.max(time - last, 0), 0.1);
     last = time;
@@ -209,7 +216,7 @@ export function createDrones(renderer, max) {
       const d = drones[i];
       const look = lookOf(level, i, max);
       if (look !== d.look) {
-        if (look > d.look && d.arrived > 0) {
+        if (look > d.look && d.arrived > 0 && here) {
           d.pop = 1;
           changed.push(i);
         }
@@ -217,14 +224,14 @@ export function createDrones(renderer, max) {
         repaint(i, look);
       }
       // Fly in one after another.
-      if (i === 0 || drones[i - 1].arrived > 0.12) d.arrived = Math.min(1, d.arrived + dt / 0.9);
+      if (!here || i === 0 || drones[i - 1].arrived > 0.12) d.arrived = arrival(d.arrived, dt, here);
       d.kick *= Math.exp(-dt * 11);
       d.pop *= Math.exp(-dt * 5);
       d.spin += dt * (26 + charge * 14);
 
       const a = time * 0.4 + (i / count) * TAU;
       const bob = Math.sin(time * 1.9 + i * 1.7) * 0.03 * sway;
-      const out = 1 + bob + (1 - ease(d.arrived)) * 1.3 + d.kick * 0.055;
+      const out = 1 + bob + (calm ? 0 : (1 - ease(d.arrived)) * 1.3) + d.kick * 0.055;
       at.set(Math.cos(a) * wide * out, -Math.sin(a) * 1.15 * out, 0.3 * Math.sin(a * 2 + 0.6) + 0.15);
 
       // Nose at the gem, back towards the player and a little upwards, so the
@@ -238,7 +245,7 @@ export function createDrones(renderer, max) {
       d.matrix.makeBasis(x, y, z)
         .multiply(basis.makeRotationZ(roll))
         .multiply(basis.makeRotationX(pitch))
-        .scale(x.setScalar(SIZE * (1 + d.pop * (calm ? 0.1 : 0.35))))
+        .scale(x.setScalar(SIZE * (d.arrived === 0 ? 0 : calm ? ease(d.arrived) : 1) * (1 + d.pop * (calm ? 0.1 : 0.35))))
         .setPosition(at);
 
       for (const name of bodyParts) meshes[name].setMatrixAt(i, wears[name](look) ? d.matrix : hidden);
@@ -272,7 +279,7 @@ export function createDrones(renderer, max) {
       drones[i].kick = 1;
       drones[i].barrel *= -1;
     },
-    ready: (i) => i < shown && drones[i].arrived > 0.8,
+    ready: (i) => present && i < shown && drones[i].arrived > 0.8,
     /** The tip of a drone's laser, in the world. */
     muzzle(i) {
       const { look, barrel, matrix } = drones[i];

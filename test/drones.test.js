@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LOOKS, lookOf } from '../src/drones.js';
+import { LOOKS, arrival, lookOf } from '../src/drones.js';
 
 const MAX = 12;
 const fleet = (level) => Array.from({ length: Math.min(level, MAX) }, (_, i) => lookOf(level, i, MAX));
@@ -21,4 +21,13 @@ test('each level after that changes exactly one drone, until the last look', () 
 test('the whole fleet matches at every 12th level, and stays at the last look', () => {
   LOOKS.forEach((_, look) => assert.deepEqual(fleet(MAX * (look + 1)), Array(MAX).fill(look)));
   assert.deepEqual(fleet(500), Array(MAX).fill(LOOKS.length - 1));
+});
+
+test('drones leave and return within a second, and never overshoot', () => {
+  let at = 1;
+  for (let i = 0; i < 60; i++) at = arrival(at, 1 / 60, false);
+  assert.equal(at, 0);
+  for (let i = 0; i < 60; i++) at = arrival(at, 1 / 60, true);
+  assert.equal(at, 1);
+  assert.equal(arrival(0.5, 0, false), 0.5);
 });

@@ -728,7 +728,7 @@ export function createScene(canvas, overlay) {
     dust.rotation.y = time * 0.02;
     dust.position.y = Math.sin(time * 0.1) * 0.2;
 
-    const upgraded = drones.pose(dronesAt(state, state.gem) ? state.upgrades.drone : 0, time, clamp(state.droneTimer, 0, 1), cx / R, calmQuery.matches);
+    const upgraded = drones.pose(state.upgrades.drone, time, clamp(state.droneTimer, 0, 1), cx / R, calmQuery.matches, dronesAt(state, state.gem));
     for (const i of upgraded) {
       const p = toScreen(drones.center(i));
       ring(p.x, p.y, R * 0.35, 0.5, BEAM_HUE);
