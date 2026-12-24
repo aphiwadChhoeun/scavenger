@@ -99,6 +99,14 @@ test('Hive Core lets drones build and use combo, and halves taps', () => {
   assert.ok(second > first);
 });
 
+test('Hive Core builds no combo while the drones are away', () => {
+  const s = equipped('hive');
+  s.upgrades.drone = 1;
+  g.sendDrones(s, 0);
+  g.tick(s, 1);
+  assert.equal(s.combo, 0);
+});
+
 test('Glass Hammer triples weak points, but a normal tap ends the combo', () => {
   const s = equipped('glass');
   assert.equal(g.derive(s).crit, g.derive(equipped()).crit * 3);
@@ -122,9 +130,9 @@ test('relics do not change pay while away', () => {
     const s = equipped(...ids);
     s.upgrades.drone = 5;
     s.combo = 10;
-    return g.collectOffline(s, 3600).shards;
+    return [g.awayRate(s, 0), g.collectOffline(s, 3600).shards];
   };
-  assert.equal(pay('echo', 'hive'), pay());
+  assert.deepEqual(pay('echo', 'hive'), pay());
 });
 
 test('relics survive a save, and old or damaged saves load', () => {

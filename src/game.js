@@ -102,7 +102,7 @@ export function strength(state, gem = state.gem, level = state.gems[gem].level) 
   const tap = stats.tapDamage * stats.comboBonus * tapScale;
   const perTap = (1 - HUNT.weakShare) + HUNT.weakShare * stats.crit
     + (has(state, 'storm') ? stats.crit / RELIC_RULES.stormTaps : 0);
-  return HUNT.tapsPerSecond * tap * perTap + stats.dps * droneScale;
+  return HUNT.tapsPerSecond * tap * perTap + (dronesAt(state, gem) ? stats.dps * droneScale : 0);
 }
 
 function dealDamage(state, damage, stats) {
@@ -205,6 +205,8 @@ const STEP = 0.1;
 /** Advance time by a small step (a frame, not hours: see collectOffline). */
 export function tick(state, dt, random = Math.random) {
   runHunt(state, dt);
+  const beside = dronesAt(state, state.gem);
+  if (!beside) state.gems[state.drones].shard += awayRate(state, state.drones) * dt;
   if (state.combo > 0 && !state.reveal) {
     state.comboTimer -= dt;
     if (state.comboTimer <= 0) state.combo = 0;
@@ -217,7 +219,7 @@ export function tick(state, dt, random = Math.random) {
   }
   if (state.fuse > 0) state.fuse = Math.max(0, state.fuse - dt);
   const { droneDamage, droneRate } = derive(state);
-  if (!droneDamage || (has(state, 'echo') && state.combo === 0)) return [];
+  if (!beside || !droneDamage || (has(state, 'echo') && state.combo === 0)) return [];
   state.droneTimer += dt * droneRate;
   if (state.droneTimer < 1) return [];
   const volleys = Math.floor(state.droneTimer);
@@ -303,6 +305,27 @@ export function goToLevel(state, level, random = Math.random) {
   return true;
 }
 
+/** Whether the drones fight at this gem when the player is mining it. */
+export const dronesAt = (state, gem) => state.drones === null || state.drones === gem;
+
+/** Send every drone to an open gem, or call them back with null. */
+export function sendDrones(state, gem) {
+  if (gem !== null && !isOpen(state, gem)) return false;
+  state.drones = gem;
+  state.droneTimer = 0;
+  return true;
+}
+
+/**
+ * Shards a second from drones the player is not with. They dig at the best
+ * level broken, without damaging the gem. Relics, combo and traits are about
+ * how you play, so they do not count.
+ */
+export function awayRate(state, gem) {
+  const { dps, awayShare, richness } = derive({ ...state, equipped: [], combo: 0 });
+  return dps * awayShare * richness * levelPay(Math.max(1, state.gems[gem].best));
+}
+
 /**
  * Where to hunt a gem: the toughest level the player breaks within a minute, or
  * else the easiest. Null if the gem is locked.
@@ -381,18 +404,16 @@ export function toggleRelic(state, id) {
   return true;
 }
 
-/**
- * Pay for time away. Drones earn shards but do not break the gem. Relics are
- * left out: they are about how you play, and Echo Engine would cancel the pay.
- */
+/** Pay for time with the game closed, at the gem where the drones were. */
 export function collectOffline(state, seconds) {
   if (!(seconds >= OFFLINE.minSeconds)) return null;
-  const stats = derive({ ...state, equipped: [] });
-  const counted = Math.min(seconds, stats.offlineSeconds);
-  const shards = Math.floor(stats.dps * counted * stats.awayShare * stats.shardRate);
+  const { offlineSeconds } = derive(state);
+  const gem = state.drones ?? state.gem;
+  const counted = Math.min(seconds, offlineSeconds);
+  const shards = Math.floor(awayRate(state, gem) * counted);
   if (shards <= 0) return null;
-  state.gems[state.gem].shard += shards;
-  return { shards, seconds: counted, capped: seconds > counted };
+  state.gems[gem].shard += shards;
+  return { gem, shards, seconds: counted, capped: seconds > counted };
 }
 
 export function serialize(state, now) {
@@ -432,6 +453,7 @@ export function deserialize(text) {
   const state = newState(amount(raw.lastSeen));
   state.open = Math.max(1, whole(raw.open, GEMS.length));
   state.gem = whole(raw.gem, state.open - 1);
+  state.drones = isOpen(state, raw.drones) ? raw.drones : null;
   state.gems = state.gems.map((_, i) => {
     const held = raw.gems?.[i];
     const best = whole(held?.best, Infinity);

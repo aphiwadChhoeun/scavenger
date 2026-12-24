@@ -255,3 +255,63 @@ test('the next crystal price is the nearest upgrade or relic', () => {
   s.relics.twin = true;
   assert.equal(g.nextCrystalPrice(s, 0), g.upgradeCost(up('chisel'), 209).amount);
 });
+
+function withDrones(at) {
+  const s = g.newState();
+  s.open = 3;
+  s.upgrades.drone = 1;
+  g.sendDrones(s, at);
+  return s;
+}
+
+test('drones sent away earn that gem\'s shards and leave both gems whole', () => {
+  const s = withDrones(1); // level 1 of gem 1 was never broken
+  assert.deepEqual(g.tick(s, 1), []);
+  assert.deepEqual([s.gems[1].shard, s.gems[0].shard, s.hp], [45, 0, 300]);
+  assert.deepEqual(s.gems[1].best, 0);
+});
+
+test('away pay follows the best level broken, not the level chosen', () => {
+  const s = withDrones(1);
+  Object.assign(s.gems[1], { level: 1, best: 3 });
+  assert.equal(g.awayRate(s, 1), 45 * g.levelPay(3));
+});
+
+test('drones fight beside a player who joins them, and stay when they leave', () => {
+  const s = withDrones(1);
+  g.goToGem(s, 1);
+  assert.equal(g.tick(s, 1)[0].type, 'drone');
+  g.goToGem(s, 2);
+  assert.deepEqual(g.tick(s, 1), []);
+  assert.equal(s.drones, 1);
+});
+
+test('drones with the player follow them', () => {
+  const s = withDrones(null);
+  g.goToGem(s, 2);
+  assert.equal(g.tick(s, 1)[0].type, 'drone');
+});
+
+test('away drones keep earning while the next gem arrives', () => {
+  const s = withDrones(1);
+  s.respawn = 1.1;
+  g.tick(s, 0.1);
+  assert.ok(s.gems[1].shard > 0);
+});
+
+test('drones can only go to an open gem, and that survives a save', () => {
+  const s = withDrones(1);
+  for (const gem of [3, -1, 1.5]) assert.equal(g.sendDrones(s, gem), false);
+  assert.equal(g.deserialize(g.serialize(s, 1)).drones, 1);
+  assert.equal(g.deserialize(JSON.stringify({ ...s, drones: 8 })).drones, null);
+  assert.equal(g.sendDrones(s, null), true);
+});
+
+test('pay while closed goes to the drones\' gem, or else the player\'s', () => {
+  for (const [at, gem] of [[1, 1], [null, 0]]) {
+    const s = withDrones(at);
+    const pay = g.collectOffline(s, 3600);
+    assert.deepEqual([pay.gem, pay.shards], [gem, 45 * 3600]);
+    assert.equal(s.gems[gem].shard, pay.shards);
+  }
+});

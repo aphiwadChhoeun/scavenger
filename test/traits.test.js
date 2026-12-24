@@ -134,7 +134,10 @@ test('a save from before traits still loads', () => {
 });
 
 test('traits do not change pay while away', () => {
-  const pay = (gem) => g.collectOffline(at(gem, { drone: 10 }), 3600).shards;
-  assert.ok(Math.abs(pay(FROZEN) - pay(PLAIN)) < 1);
-  assert.ok(Math.abs(pay(MIRRORED) - pay(PLAIN)) < 1);
+  const pay = (gem) => {
+    const s = at(gem, { drone: 10 });
+    return [g.awayRate(s, gem), g.collectOffline(s, 3600).shards];
+  };
+  assert.deepEqual(pay(FROZEN), pay(PLAIN));
+  assert.deepEqual(pay(MIRRORED), pay(PLAIN));
 });
