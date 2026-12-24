@@ -70,7 +70,7 @@ function choose(s, player, mode) {
   const ranked = options(s, player, away);
   const newest = s.open - 1;
   const { level, best } = s.gems[newest];
-  const { tap = 1, drone = 1 } = g.gemTrait(newest, level) ?? {};
+  const { tap = 1, drone = 1 } = g.gemTrait(s, newest) ?? {};
   const push = best < OPEN_LEVEL && newest < GEMS.length - 1
     && g.levelHp(newest, level) / (taps * tap + drones * drone) < PUSH_SECONDS;
   const target = push ? newest : ranked[0].gem;

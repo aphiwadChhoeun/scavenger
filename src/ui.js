@@ -3,6 +3,7 @@
 // open yet stay hidden.
 import { CRYSTAL_COST, GEMS, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
 import { canCraft, derive, dronesAt, gemTrait, maxConvert, maxHp, relicOpen, topLevel, upgradeCost } from './game.js';
+import { tasteOf } from './tastes.js';
 import { formatNumber } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -167,7 +168,7 @@ export function createUi(actions) {
     const visit = el('button', { className: 'go visit', type: 'button', textContent: 'Go', onclick: () => actions.goToGem(i) });
     const send = el('button', { className: 'go', type: 'button', onclick: () => actions.sendDrones(send.dataset.recall ? null : i) });
     visit.setAttribute('aria-label', `Go to ${gem.name}`);
-    const rules = gemTrait(i, 1);
+    const rules = tasteOf(i);
     const trait = rules ? [el('span', { className: 'trait', textContent: rules.name, title: rules.text })] : [];
     const row = tint(el('div', { className: 'row gem-row' }, el('div', {}, el('h3', {}, gem.name, level, ...trait),
       el('p', { textContent: `Pays for ${upgrade.name}` }), held, el('div', { className: 'actions' }, here, visit, send))), i);
@@ -201,7 +202,7 @@ export function createUi(actions) {
 
   /** The gem's trait and, on a Volatile gem, how long is left to earn its bonus. */
   function updateTrait(state) {
-    const trait = gemTrait(state.gem, state.gems[state.gem].level);
+    const trait = gemTrait(state);
     $('gem-trait').hidden = $('trait-text').hidden = !trait;
     $('fuse').hidden = !trait?.seconds;
     if (!trait) return;

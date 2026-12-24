@@ -42,24 +42,41 @@ export const UPGRADES = [
   { id: 'shatter', name: 'Shatter', gem: 9, base: 30, growth: 1.8, text: '+20% shards from fractures and breaks.' },
 ];
 
-// A trait lasts for the whole gem. `tap` and `drone` multiply damage from each;
-// `seconds` and `breakBonus` reward a quick break. Pay while away ignores them.
+// Breaking these levels of a gem improves it for good, whichever level is mined.
+export const MASTERY = { stronger: [5, 15], looks: [5, 15, 20] };
+
+// Every gem has a taste, which the code calls its trait. A list holds one value
+// for each strength. `tap` and `drone` multiply damage from each. A "weak hit"
+// is the damage of one hit on a weak point. Pay while away ignores tastes.
+// `npm test` checks what each new taste is worth to a simulated player.
 export const TRAITS = {
-  frozen: { name: 'Frozen', tap: 0.35, drone: 2, text: 'Taps deal about a third. Drones deal double.' },
-  mirrored: { name: 'Mirrored', drone: 0.25, text: 'Drones deal a quarter.' },
-  volatile: { name: 'Volatile', seconds: 15, breakBonus: 3, text: 'Tap it and break it within 15 s for triple break bonus.' },
+  // `near` is the share of new weak points that open inside a hole.
+  hollow: { name: 'Hollow', hole: [1.5, 1.75, 2], near: 0.7, text: 'Each fracture leaves a hole. Taps inside one deal x{hole}.' },
+  sticky: { name: 'Sticky', stick: [[1, 1.25, 1.5], [1, 1.4, 1.8], [1, 1.5, 2]], text: 'A weak point stays for three hits, each stronger.' },
+  // The tide takes `cycle` seconds to rise and fall.
+  tidal: { name: 'Tidal', cycle: 8, low: 0.7, high: [1.6, 1.9, 2.2], text: 'Taps deal up to x{high} at high water, and less at low.' },
+  // Weak hits a second from rust, at full combo.
+  corroding: { name: 'Corroding', rust: [0.6, 0.9, 1.2], text: 'While your combo lives, rust eats the gem.' },
+  // A patch grows every `every` seconds and takes `clear` taps. `burst` is in weak hits.
+  overgrown: { name: 'Overgrown', every: 4, most: 3, soften: 0.15, clear: 2, burst: [4.2, 4.8, 5.4], text: 'Moss softens taps. Tap it away for a burst.' },
+  blooming: { name: 'Blooming', petals: 5, burst: [1.5, 2, 2.5], text: 'Hit five petals in a row for a burst.' },
+  // `rate` is how many taps a second can count as weak points during the rush.
+  wound: { name: 'Wound up', winds: 20, rush: [3, 3.5, 4], trueHit: 1.5, rate: 6, text: '{winds} weak points wind it up. Then every tap hits like one for {rush} s.' },
+  frozen: { name: 'Frozen', tap: 0.35, drone: [2, 2.3, 2.6], text: 'Taps deal about a third. Drones deal x{drone}.' },
+  mirrored: { name: 'Mirrored', drone: 0.25, echo: [0, 0.25, 0.5], text: ['Drones deal a quarter.', 'Drones deal a quarter. Weak points strike twice.', 'Drones deal a quarter. Weak points strike twice.'] },
+  volatile: { name: 'Volatile', seconds: 15, breakBonus: [3, 3.5, 4], text: 'Tap it and break it within {seconds} s for x{breakBonus} break bonus.' },
 };
 
 export const GEMS = [
-  { name: 'Verdigris Geode', hue: 168 },
-  { name: 'Amber Heart', hue: 36 },
-  { name: 'Drowned Sapphire', hue: 208 },
-  { name: 'Rust Garnet', hue: 8 },
-  { name: 'Moss Peridot', hue: 88 },
-  { name: 'Rose Relic', hue: 338 },
+  { name: 'Verdigris Geode', hue: 168, trait: 'hollow' },
+  { name: 'Amber Heart', hue: 36, trait: 'sticky' },
+  { name: 'Drowned Sapphire', hue: 208, trait: 'tidal' },
+  { name: 'Rust Garnet', hue: 8, trait: 'corroding' },
+  { name: 'Moss Peridot', hue: 88, trait: 'overgrown' },
+  { name: 'Rose Relic', hue: 338, trait: 'blooming' },
   { name: 'Glacier Core', hue: 190, trait: 'frozen' },
   { name: 'Brass Idol', hue: 48, trait: 'mirrored' },
-  { name: 'Violet Engine', hue: 268 },
+  { name: 'Violet Engine', hue: 268, trait: 'wound' },
   { name: 'Ember Crown', hue: 20, trait: 'volatile' },
 ];
 

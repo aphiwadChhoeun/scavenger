@@ -7,7 +7,8 @@
 // plane maps straight to the screen.
 import * as THREE from '../vendor/three/three.module.js';
 import { FRACTURES, GEMS, HUNT, RELICS, RELIC_RULES } from './config.js';
-import { derive, dronesAt, gemTrait, maxHp } from './game.js';
+import { derive, dronesAt, maxHp } from './game.js';
+import { tasteOf } from './tastes.js';
 import { formatNumber } from './format.js';
 import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, leakHue, moveSolid } from './gems.js';
 import { createCracks, crystalMesh, dispose, weakLights } from './crystal.js';
@@ -417,7 +418,7 @@ export function createScene(canvas, overlay) {
       if (!hit) continue;
       const beam = { drone: i, spot: new THREE.Vector3(...hit.point), age: 0 };
       // A mirrored gem throws the beam back out at an angle.
-      if (gemTrait(gemShown)?.drone < 1) beam.bounce = side + rand(0.35, 0.8) * (Math.random() < 0.5 ? -1 : 1);
+      if (tasteOf(gemShown)?.drone < 1) beam.bounce = side + rand(0.35, 0.8) * (Math.random() < 0.5 ? -1 : 1);
       beams.push(beam);
       drones.kick(i);
       const p = beamTarget(beam);

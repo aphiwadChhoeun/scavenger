@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as g from '../src/game.js';
-import { BREAK_BONUS, GEMS, TRAITS } from '../src/config.js';
+import { BREAK_BONUS } from '../src/config.js';
 
 const never = () => 0.999;
 const FROZEN = 6, MIRRORED = 7, VOLATILE = 9, PLAIN = 8;
@@ -29,14 +29,13 @@ const breakBonus = (s) => {
   return g.tap(s, { random: never }).find((e) => e.type === 'break');
 };
 
-test('three gems have traits, at every level', () => {
-  assert.deepEqual(GEMS.map((gem) => gem.trait).filter(Boolean), ['frozen', 'mirrored', 'volatile']);
-  for (const level of [1, 5, 30]) {
-    assert.equal(g.gemTrait(FROZEN, level), TRAITS.frozen);
-    assert.equal(g.gemTrait(MIRRORED, level), TRAITS.mirrored);
-    assert.equal(g.gemTrait(VOLATILE, level), TRAITS.volatile);
-  }
-  assert.equal(g.gemTrait(PLAIN, 1), null);
+test('the three first traits keep their rules at strength 1', () => {
+  const trait = (gem) => g.gemTrait(at(gem));
+  assert.equal(trait(FROZEN).tap, 0.35);
+  assert.equal(trait(FROZEN).drone, 2);
+  assert.equal(trait(MIRRORED).drone, 0.25);
+  assert.equal(trait(VOLATILE).seconds, 15);
+  assert.equal(trait(VOLATILE).breakBonus, 3);
 });
 
 test('frozen gems resist taps and lightning, and take double from drones', () => {

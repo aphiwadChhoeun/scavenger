@@ -2,8 +2,9 @@
 // return events describing what happened, which the scene and UI react to.
 import {
   HEALTH, PAY_GROWTH, OPEN_LEVEL, CRYSTAL_COST, CRYSTAL_LEVEL, DRONE_DAMAGE, AWAY, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO,
-  BASE_CRIT, OFFLINE, UPGRADES, GEMS, TRAITS, HUNT, RELICS, RELIC_RULES, RELIC_SLOTS,
+  BASE_CRIT, OFFLINE, UPGRADES, GEMS, HUNT, RELICS, RELIC_RULES, RELIC_SLOTS,
 } from './config.js';
+import { freshTaste, strengthAt, tasteOf } from './tastes.js';
 
 const SAVE_VERSION = 2;
 
@@ -15,9 +16,8 @@ export const topLevel = (state, gem) => state.gems[gem].best + 1;
 /** The current gem's full health. A gem hiding a find may have more than usual. */
 export const maxHp = (state) => state.held ?? levelHp(state.gem, state.gems[state.gem].level);
 
-/** The rules of a gem's trait, or null if it has none. They do not depend on the level yet. */
-export const gemTrait = (gem, level) => TRAITS[GEMS[gem].trait] ?? null;
-const traitNow = (state) => gemTrait(state.gem, state.gems[state.gem].level);
+/** The rules of a gem's taste, as strong as the best level broken makes it. */
+export const gemTrait = (state, gem = state.gem) => tasteOf(gem, strengthAt(state.gems[gem].best));
 
 export function newState(now = 0) {
   return {
@@ -45,6 +45,8 @@ export function newState(now = 0) {
     idle: HUNT.idleSeconds, // since the last tap; the hunt waits for the first one
     relics: Object.fromEntries(RELICS.map((r) => [r.id, false])), // owned
     equipped: [],
+    taste: freshTaste(),
+    toldMastery: true, // false for a save from before mastery, until its player is told
     taps: 0, // since the last Storm Chisel strike
     broken: 0,
     muted: false,
@@ -94,11 +96,11 @@ export function derive(state) {
  * Damage per second from a typical player with these upgrades and relics,
  * holding half of the maximum combo. Used to size gems, not to deal damage.
  */
-export function strength(state, gem = state.gem, level = state.gems[gem].level) {
+export function strength(state, gem = state.gem) {
   const glass = has(state, 'glass'); // its combo rarely lasts
   const combo = glass ? 0 : Math.round(derive(state).comboMax / 2);
   const stats = derive({ ...state, combo });
-  const { tap: tapScale = 1, drone: droneScale = 1 } = gemTrait(gem, level) ?? {};
+  const { tap: tapScale = 1, drone: droneScale = 1 } = gemTrait(state, gem) ?? {};
   const tap = stats.tapDamage * stats.comboBonus * tapScale;
   const perTap = (1 - HUNT.weakShare) + HUNT.weakShare * stats.crit
     + (has(state, 'storm') ? stats.crit / RELIC_RULES.stormTaps : 0);
@@ -107,7 +109,7 @@ export function strength(state, gem = state.gem, level = state.gems[gem].level) 
 
 function dealDamage(state, damage, stats) {
   const fullHp = maxHp(state);
-  const trait = traitNow(state);
+  const trait = gemTrait(state);
   if (trait?.seconds && state.fuse === null) state.fuse = trait.seconds;
   const untouched = state.hp === fullHp;
   const dealt = Math.min(damage, state.hp);
@@ -193,7 +195,7 @@ function strike(state, kind) {
   const weak = kind !== 'normal';
   if (weak) addCombo(state, 1);
   const stats = derive(state);
-  const scale = traitNow(state)?.tap ?? 1;
+  const scale = gemTrait(state)?.tap ?? 1;
   const damage = stats.tapDamage * stats.comboBonus * (weak ? stats.crit : 1) * scale;
   const { shards, events } = dealDamage(state, damage, stats);
   const type = kind === 'lightning' ? 'lightning' : 'tap';
@@ -226,7 +228,7 @@ export function tick(state, dt, random = Math.random) {
   state.droneTimer -= volleys;
   if (has(state, 'hive')) addCombo(state, volleys);
   const stats = derive(state);
-  const scale = traitNow(state)?.drone ?? 1;
+  const scale = gemTrait(state)?.drone ?? 1;
   const damage = stats.droneDamage * volleys * scale;
   const { shards, events } = dealDamage(state, damage, stats);
   return [{ type: 'drone', damage, scale, shards }, ...events];
@@ -334,7 +336,7 @@ export function huntLevel(state, gem) {
   if (!isOpen(state, gem)) return null;
   let best = 1;
   for (let level = 2; level <= topLevel(state, gem); level++) {
-    if (levelHp(gem, level) <= strength(state, gem, level) * 60) best = level;
+    if (levelHp(gem, level) <= strength(state, gem) * 60) best = level;
   }
   return best;
 }
@@ -473,6 +475,7 @@ export function deserialize(text) {
   }
   state.broken = Math.floor(amount(raw.broken));
   state.muted = raw.muted === true;
+  state.toldMastery = raw.toldMastery === true;
 
   resetGem(state);
   if (state.hiding[state.gem]) return state; // starts again at full health
