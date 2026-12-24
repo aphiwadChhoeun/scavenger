@@ -4,7 +4,7 @@
 - **Status:** approved by the owner on 2026-12-23. **Part 1 built** on 2026-12-23; part 2 not designed yet
 - **Final numbers:** the ones under Balance are starting points. What was built is in `src/config.js` and GDD sections 5-10. The main change is that drones away from the player earn 70%, not 50%
 - **Code:** `/Users/achhoeun/src/dev/scavenger`. Read `HANDOFF.md` and `docs/GDD.md` first.
-- **Replaces:** GDD sections 5 (stages) and 6 (currencies), the essence part of section 8, and the prices in `2026-12-23-relic-mixed-costs.md`
+- **Replaces:** GDD sections 5 (stages) and 6 (currencies), the essence part of section 8, and the prices in [2026-12-23-relic-mixed-costs-design.md](2026-12-23-relic-mixed-costs-design.md)
 
 Items marked **(call)** are the designer's proposals. Everything else in "Decided by the owner" was chosen by the owner.
 
