@@ -34,3 +34,134 @@ test('taste progress is not saved, and older saves load', () => {
   assert.equal(g.newState().toldMastery, true);
   assert.equal(g.deserialize(g.serialize(s, 0)).toldMastery, true);
 });
+
+const near = (a, b) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)), `${a} is not ${b}`);
+/** A player at a gem too tough to break, with every gem open and this gem's best level at `best`. */
+function at(gem, best = 0) {
+  const s = g.newState();
+  s.open = 10;
+  s.gems[gem] = { ...s.gems[gem], best, level: 40 };
+  if (gem === 0) s.hp = g.maxHp(s);
+  else g.goToGem(s, gem, () => 1);
+  return s;
+}
+const hit = (s, aim) => g.tap(s, aim)[0].damage;
+
+test('a hole multiplies a tap, and adds to a weak point', () => {
+  near(hit(at(0), { hole: true }), hit(at(0)) * 1.5);
+  near(hit(at(0, 15), { weak: true, hole: true }), hit(at(0, 15), { weak: true }) * 2);
+  near(hit(at(1), { hole: true }), hit(at(1))); // only on a Hollow gem
+});
+test('a sticky point stays for three hits, each stronger', () => {
+  const s = at(1);
+  const hits = [1, 2, 3, 4].map(() => { s.combo = 0; return g.tap(s, { weak: true })[0]; });
+  assert.deepEqual(hits.map((e) => e.held), [true, true, false, true]);
+  near(hits[1].damage, hits[0].damage * 1.25);
+  near(hits[2].damage, hits[0].damage * 1.5);
+  near(hits[3].damage, hits[0].damage);
+});
+test('with Twin Fault each sticky point counts its own hits', () => {
+  const s = at(1);
+  g.tap(s, { weak: true, point: 0 });
+  g.tap(s, { weak: true, point: 1 });
+  assert.deepEqual(s.taste.stick, [1, 1]);
+  g.lapse(s, 0);
+  assert.deepEqual(s.taste.stick, [0, 1]);
+});
+test('five petals burst, in any order, and a faded one starts again', () => {
+  const s = at(5);
+  const petal = (point) => g.tap(s, { weak: true, point }).filter((e) => e.type === 'burst');
+  assert.equal([1, 0, 2, 3].flatMap(petal).length, 0);
+  g.lapse(s, 4);
+  assert.equal([0, 1, 2, 3].flatMap(petal).length, 0);
+  assert.equal(petal(4)[0].from, 'petals');
+  assert.deepEqual(s.taste.petals, []);
+});
+test('20 weak points wind the engine, then every tap is one', () => {
+  const s = at(8);
+  let events = [];
+  for (let i = 0; i < 20; i++) events = g.tap(s, { weak: true });
+  assert.equal(events.find((e) => e.type === 'wound').seconds, 3);
+  g.tick(s, 0.2);
+  const [tap] = g.tap(s);
+  assert.ok(tap.weak && tap.rushed && tap.point === null);
+  assert.equal(s.taste.wind, 0);
+  g.tick(s, 3);
+  assert.equal(g.tap(s)[0].weak, false);
+});
+test('a real weak point deals half as much again while wound up', () => {
+  const s = at(8), calm = at(8);
+  s.taste.rush = 3;
+  near(hit(s, { weak: true }), hit(calm, { weak: true }) * 1.5);
+});
+test('frantic tapping gains nothing more while wound up', () => {
+  const s = at(8);
+  s.taste.rush = 3;
+  let rushed = 0;
+  for (let i = 0; i < 20; i++) { g.tick(s, 0.05); rushed += g.tap(s)[0].rushed ? 1 : 0; }
+  assert.ok(rushed >= 5 && rushed <= 8, `${rushed}`);
+});
+test('taps while wound up keep a Glass Hammer combo', () => {
+  const s = at(8);
+  s.relics.glass = true;
+  s.equipped = ['glass'];
+  Object.assign(s, { combo: 5, comboTimer: 2 });
+  s.taste.rush = 3;
+  g.tap(s); // no budget, so an ordinary tap
+  assert.equal(s.combo, 5);
+});
+test('mirrored gems repeat weak hits from strength 2', () => {
+  assert.equal(g.tap(at(7), { weak: true }).some((e) => e.type === 'echo'), false);
+  const events = g.tap(at(7, 5), { weak: true });
+  near(events.find((e) => e.type === 'echo').damage, events[0].damage * 0.25);
+});
+test('lightning winds the engine and is repeated, but moves no petal or sticky point', () => {
+  const strike = (gem, best) => {
+    const s = at(gem, best);
+    s.relics.storm = true;
+    s.equipped = ['storm'];
+    s.taps = 9;
+    return { s, events: g.tap(s) };
+  };
+  assert.equal(strike(8).s.taste.wind, 1);
+  assert.equal(strike(7, 5).events.filter((e) => e.type === 'echo').length, 1);
+  assert.deepEqual(strike(1).s.taste.stick, [0, 0]);
+  assert.deepEqual(strike(5).s.taste.petals, []);
+});
+test('a burst that breaks a hiding gem gives one break and one find', () => {
+  const s = at(5);
+  s.hiding[5] = true;
+  s.taste.petals = [true, true, true, true];
+  s.hp = g.tap(structuredClone(s), { weak: true, point: 4 })[0].damage + 1;
+  const types = g.tap(s, { weak: true, point: 4 }).map((e) => e.type);
+  assert.equal(types.filter((t) => t === 'break').length, 1);
+  assert.equal(types.filter((t) => t === 'find').length, 1);
+});
+test('a late lapse does not disturb the next gem', () => {
+  const s = at(5);
+  g.goToGem(s, 1);
+  g.tap(s, { weak: true });
+  g.lapse(s, 4);
+  assert.deepEqual(s.taste.stick, [1, 0]);
+});
+test('winding carries over between copies, but not to another gem', () => {
+  const s = at(8);
+  for (let i = 0; i < 7; i++) g.tap(s, { weak: true });
+  s.hp = 1;
+  g.tap(s);
+  g.tick(s, 2, () => 1);
+  assert.equal(s.taste.wind, 7);
+  g.goToGem(s, 1);
+  assert.equal(s.taste.wind, 0);
+});
+test('a break says when it reaches a mastery step', () => {
+  const broken = (best, level) => {
+    const s = at(0, best);
+    s.gems[0].level = level;
+    s.hp = 1;
+    return g.tap(s).find((e) => e.type === 'break').mastery;
+  };
+  assert.equal(broken(4, 5), 5);
+  assert.equal(broken(5, 6), null);
+  assert.equal(broken(8, 5), null); // broken before
+});
