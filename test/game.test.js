@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as g from '../src/game.js';
+import { RELICS, UPGRADES } from '../src/config.js';
 import { formatNumber } from '../src/format.js';
 
 const types = (events) => events.map((e) => e.type);
@@ -41,9 +42,11 @@ test('each fracture fires once', () => {
 
 test('drones mine without taps', () => {
   const s = g.newState();
+  s.open = 9;
+  g.goToGem(s, 8);
   s.upgrades.drone = 2;
   assert.deepEqual(types(g.tick(s, 1)), ['drone']);
-  assert.equal(s.hp, 300 - 6);
+  assert.equal(s.hp, g.levelHp(8, 1) - 180);
 });
 
 test('offline pay needs drones and respects the cap', () => {
@@ -185,4 +188,70 @@ test('buying never overspends', () => {
   assert.deepEqual([s.gems[0].shard, s.upgrades.chisel], [0, 1]);
   s.gems[1].shard = 1e6;
   assert.equal(g.buy(s, 'drone'), false, 'its gem is still locked');
+});
+
+const up = (id) => UPGRADES.find((u) => u.id === id);
+
+test('every gem pays for exactly one upgrade', () => {
+  assert.deepEqual(UPGRADES.map((u) => u.gem).sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+});
+
+test('every 10th level costs crystals, at twice the ordinary price', () => {
+  assert.deepEqual(g.upgradeCost(up('chisel'), 0), { currency: 'shard', amount: 15 });
+  assert.deepEqual(g.upgradeCost(up('drone'), 0), { currency: 'shard', amount: 280 });
+  assert.deepEqual(g.upgradeCost(up('chisel'), 9), { currency: 'crystal', amount: Math.ceil(15 * 1.3 ** 9 * 2 / 100) });
+  assert.equal(g.upgradeCost(up('chisel'), 10).currency, 'shard');
+});
+
+test('a crystal level counts as three', () => {
+  assert.deepEqual([9, 10, 11, 20].map(g.effective), [9, 12, 13, 24]);
+});
+
+test('a crystal level is refused without crystals, however many shards are held', () => {
+  const s = g.newState();
+  s.upgrades.chisel = 9;
+  s.gems[0].shard = 1e9;
+  const before = structuredClone(s);
+  assert.equal(g.buy(s, 'chisel'), false);
+  assert.deepEqual(s, before);
+  s.gems[0].crystal = g.upgradeCost(up('chisel'), 9).amount;
+  assert.equal(g.buy(s, 'chisel'), true);
+  assert.deepEqual([s.gems[0].crystal, s.gems[0].shard], [0, 1e9]);
+});
+
+test('an upgrade is locked until its gem is open', () => {
+  const s = g.newState();
+  s.gems[1].shard = 1e6;
+  assert.equal(g.buy(s, 'drone'), false);
+  s.open = 2;
+  assert.equal(g.buy(s, 'drone'), true);
+});
+
+test('Shatter raises fracture and break bonuses only', () => {
+  const pay = (shatter) => {
+    const s = g.newState();
+    s.upgrades.shatter = shatter;
+    const tap = g.tap(s)[0].shards;
+    s.fracture = 3;
+    s.hp = 1;
+    return [tap, g.tap(s).find((e) => e.type === 'break').shards];
+  };
+  assert.deepEqual(pay(0), [1, 75]);
+  assert.deepEqual(pay(5), [1, 150]);
+});
+
+test('Long haul nears full pay but never reaches it', () => {
+  const share = (haul) => g.derive({ ...g.newState(), upgrades: { ...g.newState().upgrades, haul } }).awayShare;
+  assert.equal(share(0), 0.5);
+  assert.ok(Math.abs(share(1) - 0.55) < 1e-9);
+  assert.ok(share(100) < 1);
+});
+
+test('the next crystal price is the nearest upgrade or relic', () => {
+  const s = g.newState();
+  assert.equal(g.nextCrystalPrice(s, 0), g.upgradeCost(up('chisel'), 9).amount);
+  s.upgrades.chisel = 200;
+  assert.equal(g.nextCrystalPrice(s, 0), RELICS.find((r) => r.id === 'twin').price[0]);
+  s.relics.twin = true;
+  assert.equal(g.nextCrystalPrice(s, 0), g.upgradeCost(up('chisel'), 209).amount);
 });

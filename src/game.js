@@ -1,7 +1,7 @@
 // Game rules only: no DOM, no canvas, no clock. Actions change `state` and
 // return events describing what happened, which the scene and UI react to.
 import {
-  HEALTH, PAY_GROWTH, OPEN_LEVEL, CRYSTAL_COST, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO,
+  HEALTH, PAY_GROWTH, OPEN_LEVEL, CRYSTAL_COST, CRYSTAL_LEVEL, DRONE_DAMAGE, AWAY, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO,
   BASE_CRIT, OFFLINE, UPGRADES, GEMS, TRAITS, HUNT, RELICS, RELIC_RULES, RELIC_SLOTS,
 } from './config.js';
 
@@ -52,31 +52,40 @@ export function newState(now = 0) {
   };
 }
 
+/** What a level is worth, as each crystal level counts for several. */
+export const effective = (level) => level + (CRYSTAL_LEVEL.counts - 1) * Math.floor(level / CRYSTAL_LEVEL.every);
+
 const has = (state, relic) => state.equipped.includes(relic);
 
 /** Everything computed from upgrade levels and equipped relics. */
 export function derive(state) {
-  const u = state.upgrades;
-  const all = 1.5 ** u.resonance;
+  const raw = state.upgrades; // Chisel and Drone double at crystal levels instead
+  const u = Object.fromEntries(Object.entries(raw).map(([id, level]) => [id, effective(level)]));
+  const doubled = (level) => 2 ** Math.floor(level / CRYSTAL_LEVEL.every);
+  const all = 1.25 ** u.resonance;
   const comboBonus = 1 + COMBO.perStack * state.combo;
-  const droneDamage = 3 * 2 ** Math.floor(u.drone / 10) * u.drone * all
+  const droneDamage = DRONE_DAMAGE * raw.drone * doubled(raw.drone) * all
     * (has(state, 'hive') ? comboBonus : 1)
     * (has(state, 'echo') ? RELIC_RULES.echoDrones : 1);
   const droneRate = 1.15 ** u.overclock;
+  const richness = 1 + 0.25 * u.veins;
   return {
-    tapDamage: (1 + u.chisel) * 2 ** Math.floor(u.chisel / 10) * all
+    tapDamage: (1 + raw.chisel) * doubled(raw.chisel) * all
       * (has(state, 'hive') ? RELIC_RULES.hiveTap : 1),
     crit: (BASE_CRIT + u.lens)
       * (has(state, 'twin') ? RELIC_RULES.twinCrit : 1)
       * (has(state, 'glass') ? RELIC_RULES.glassCrit : 1),
     weakPoints: has(state, 'twin') ? 2 : 1,
     comboMax: COMBO.baseMax + 5 * u.rhythm,
-    comboWindow: COMBO.baseWindow + 0.05 * u.rhythm,
+    comboWindow: COMBO.baseWindow + 0.05 * Math.min(raw.rhythm, 25),
     comboBonus,
     droneDamage, // one volley from every drone
     droneRate, // volleys per second
     dps: droneDamage * droneRate,
-    shardRate: levelPay(state.gems[state.gem].level) * (1 + 0.25 * u.veins),
+    richness, // shards per point of damage at level 1
+    shardRate: levelPay(state.gems[state.gem].level) * richness,
+    bonusRate: 1 + 0.2 * u.shatter, // for fractures and breaks
+    awayShare: 1 - (1 - AWAY.share) * AWAY.gap ** u.haul,
     offlineSeconds: (OFFLINE.baseHours + 2 * u.nightshift) * 3600,
   };
 }
@@ -109,13 +118,13 @@ function dealDamage(state, damage, stats) {
 
   while (state.fracture < FRACTURES.length && state.hp <= fullHp * FRACTURES[state.fracture]) {
     state.fracture += 1;
-    const bonus = fullHp * FRACTURE_BONUS * stats.shardRate;
+    const bonus = fullHp * FRACTURE_BONUS * stats.shardRate * stats.bonusRate;
     shards += bonus;
     if (state.hp > 0) events.push({ type: 'fracture', level: state.fracture, shards: bonus });
   }
   if (state.hp <= 0) {
     const quick = state.fuse > 0 && state.tapped;
-    const bonus = fullHp * BREAK_BONUS * stats.shardRate * (quick ? trait.breakBonus : 1);
+    const bonus = fullHp * BREAK_BONUS * stats.shardRate * stats.bonusRate * (quick ? trait.breakBonus : 1);
     shards += bonus;
     state.broken += 1;
     state.respawn = RESPAWN_SECONDS;
@@ -307,18 +316,33 @@ export function huntLevel(state, gem) {
   return best;
 }
 
-export const upgradeCost = (upgrade, level) => Math.ceil(upgrade.base * upgrade.growth ** level);
+/** The price of the next level, in shards or crystals of the upgrade's gem. */
+export function upgradeCost(upgrade, level) {
+  const amount = upgrade.base * HEALTH.gemGrowth ** upgrade.gem * upgrade.growth ** level;
+  return (level + 1) % CRYSTAL_LEVEL.every === 0
+    ? { currency: 'crystal', amount: Math.ceil(amount * CRYSTAL_LEVEL.price / CRYSTAL_COST) }
+    : { currency: 'shard', amount: Math.ceil(amount) };
+}
 
 export function buy(state, id) {
   const upgrade = UPGRADES.find((u) => u.id === id);
   if (!upgrade || !isOpen(state, upgrade.gem)) return false;
-  const level = state.upgrades[id];
-  const cost = upgradeCost(upgrade, level);
+  const { currency, amount } = upgradeCost(upgrade, state.upgrades[id]);
   const held = state.gems[upgrade.gem];
-  if (level >= upgrade.max || held.shard < cost) return false;
-  held.shard -= cost;
+  if (held[currency] < amount) return false;
+  held[currency] -= amount;
   state.upgrades[id] += 1;
   return true;
+}
+
+/** The fewest crystals of a gem that will buy something: a crystal level or a relic. */
+export function nextCrystalPrice(state, gem) {
+  const upgrade = UPGRADES.find((u) => u.gem === gem);
+  const { every } = CRYSTAL_LEVEL;
+  const level = Math.floor(state.upgrades[upgrade.id] / every) * every + every - 1;
+  const relic = RELICS.find((r) => r.gems.includes(gem));
+  const forRelic = state.relics[relic.id] ? Infinity : relic.price[relic.gems.indexOf(gem)];
+  return Math.min(upgradeCost(upgrade, level).amount, forRelic);
 }
 
 export const maxConvert = (state, gem) => Math.floor(state.gems[gem].shard / CRYSTAL_COST);
@@ -333,16 +357,14 @@ export function convert(state, gem, count) {
 
 export function canCraft(state, relic) {
   return !state.relics[relic.id]
-    && Object.entries(relic.price).every(([currency, cost]) => state.wallet[currency] >= cost)
-    && relic.gems.every((gem) => state.essence[gem] >= relic.essence);
+    && relic.gems.every((gem, i) => isOpen(state, gem) && state.gems[gem].crystal >= relic.price[i]);
 }
 
 /** Make a relic, and equip it if a slot is free. */
 export function craft(state, id) {
   const relic = RELICS.find((r) => r.id === id);
   if (!relic || !canCraft(state, relic)) return false;
-  for (const [currency, cost] of Object.entries(relic.price)) state.wallet[currency] -= cost;
-  for (const gem of relic.gems) state.essence[gem] -= relic.essence;
+  relic.gems.forEach((gem, i) => { state.gems[gem].crystal -= relic.price[i]; });
   state.relics[id] = true;
   toggleRelic(state, id);
   return true;
@@ -367,7 +389,7 @@ export function collectOffline(state, seconds) {
   if (!(seconds >= OFFLINE.minSeconds)) return null;
   const stats = derive({ ...state, equipped: [] });
   const counted = Math.min(seconds, stats.offlineSeconds);
-  const shards = Math.floor(stats.dps * counted * OFFLINE.efficiency * stats.shardRate);
+  const shards = Math.floor(stats.dps * counted * stats.awayShare * stats.shardRate);
   if (shards <= 0) return null;
   state.gems[state.gem].shard += shards;
   return { shards, seconds: counted, capped: seconds > counted };
@@ -406,8 +428,8 @@ export function deserialize(text) {
   if (!raw || raw.version !== SAVE_VERSION) return null;
 
   const amount = (value, fallback = 0) => (Number.isFinite(value) && value >= 0 ? value : fallback);
-  const state = newState(amount(raw.lastSeen));
   const whole = (value, most) => Math.min(most, Math.floor(amount(value)));
+  const state = newState(amount(raw.lastSeen));
   state.open = Math.max(1, whole(raw.open, GEMS.length));
   state.gem = whole(raw.gem, state.open - 1);
   state.gems = state.gems.map((_, i) => {
@@ -415,7 +437,7 @@ export function deserialize(text) {
     const best = whole(held?.best, Infinity);
     return { level: Math.max(1, whole(held?.level, best + 1)), best, shard: amount(held?.shard), crystal: whole(held?.crystal, Infinity) };
   });
-  for (const { id, max } of UPGRADES) state.upgrades[id] = Math.min(Math.floor(amount(raw.upgrades?.[id])), max);
+  for (const { id } of UPGRADES) state.upgrades[id] = whole(raw.upgrades?.[id], Infinity);
   state.finds = state.finds.map((_, i) => readFind(raw.finds?.[i], amount));
   state.hiding = state.hiding.map((_, i) => raw.hiding?.[i] === true && !state.finds[i]);
   state.sinceRoll = amount(raw.sinceRoll);

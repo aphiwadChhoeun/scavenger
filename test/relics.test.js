@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as g from '../src/game.js';
-import { GEMS, RELICS, RELIC_SLOTS } from '../src/config.js';
+import { DRONE_DAMAGE, GEMS, RELICS, RELIC_SLOTS } from '../src/config.js';
 
 const types = (events) => events.map((e) => e.type);
 
@@ -16,32 +16,33 @@ function equipped(...ids) {
   return s;
 }
 
-test.skip('every relic costs some of each mined currency', () => {
+test('every gem is used by exactly one relic', () => {
+  assert.deepEqual(RELICS.flatMap((r) => r.gems).sort((a, b) => a - b), GEMS.map((_, i) => i));
+});
+
+test('every relic costs crystals from both of its gems', () => {
   for (const { id, price } of RELICS) {
-    assert.deepEqual(Object.keys(price), Object.keys({}), id);
-    assert.ok(Object.values(price).every((cost) => Number.isInteger(cost) && cost > 0), id);
+    assert.equal(price.length, 2, id);
+    assert.ok(price.every((cost) => Number.isInteger(cost) && cost > 0), id);
   }
 });
 
-test.skip('crafting takes the exact price once and fills a free slot', () => {
+test('crafting takes the exact crystals once and fills a free slot', () => {
   const s = g.newState();
+  s.open = 10;
   const relic = RELICS[0];
-  assert.equal(g.craft(s, relic.id), false);
-  for (const i of relic.gems) s.essence[i] = relic.essence;
-  for (const currency of Object.keys({})) {
-    s.wallet = { ...relic.price, [currency]: relic.price[currency] - 1 };
+  const fill = (short) => relic.gems.forEach((gem, i) => Object.assign(s.gems[gem], { shard: 1e12, crystal: relic.price[i] - (i === short ? 1 : 0) }));
+  for (const short of [0, 1]) {
+    fill(short);
     const before = structuredClone(s);
-    assert.equal(g.craft(s, relic.id), false, `one ${currency} short`);
+    assert.equal(g.craft(s, relic.id), false, `one crystal short of gem ${relic.gems[short]}`);
     assert.deepEqual(s, before, 'a refused craft takes nothing');
   }
-  s.wallet = { ...relic.price };
+  fill();
   assert.equal(g.craft(s, relic.id), true);
-  assert.deepEqual(s.wallet, { shard: 0, crystal: 0, prism: 0 });
-  assert.ok(relic.gems.every((i) => s.essence[i] === 0));
+  assert.ok(relic.gems.every((gem) => s.gems[gem].crystal === 0 && s.gems[gem].shard === 1e12));
   assert.deepEqual(s.equipped, [relic.id]);
-
-  for (const i of relic.gems) s.essence[i] = 99;
-  s.wallet = { ...relic.price };
+  fill();
   assert.equal(g.craft(s, relic.id), false, 'already owned');
   assert.equal(g.craft(s, 'nonsense'), false);
 });
@@ -113,7 +114,7 @@ test('Echo Engine drones triple but wait for a combo', () => {
   s.upgrades.drone = 1;
   assert.deepEqual(g.tick(s, 1), []);
   g.tap(s, { weak: true });
-  assert.equal(g.tick(s, 1)[0].damage, 9);
+  assert.equal(g.tick(s, 1)[0].damage, DRONE_DAMAGE * 3);
 });
 
 test('relics do not change pay while away', () => {
