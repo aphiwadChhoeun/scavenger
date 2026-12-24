@@ -8,6 +8,7 @@
 export const HITS = {
   tap: { light: 0.16, ripple: 0.3, sparks: 0.16, wave: 0, stones: 0 },
   weak: { light: 0.5, ripple: 0.65, sparks: 0.6, wave: 0.3, stones: 0 },
+  burst: { light: 0.7, ripple: 0.8, sparks: 0.8, wave: 0.45, stones: 0 },
   fracture: { light: 0.9, ripple: 1, sparks: 1, wave: 0.7, stones: 9 },
   break: { light: 1.6, ripple: 1.5, sparks: 1.5, wave: 1.2, stones: 22 },
 };

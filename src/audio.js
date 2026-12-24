@@ -54,7 +54,14 @@ export function createAudio() {
   const SCALE = [0, 2, 4, 7, 9];
   function play(event) {
     if (!ctx || muted) return;
-    if (event.type === 'tap' && event.weak) {
+    if (event.step) {
+      const { kind, count } = event.step;
+      if (kind === 'wind') noise(0.03, 0.25, 1500 + count * 120); // a ratchet, tightening
+      else tone(330 * 2 ** (SCALE[count - 1] / 12), 0.3, 0.22, { type: 'sine' });
+    }
+    if (event.type === 'tap' && event.moss !== null) {
+      noise(0.14, 0.4, 480); // a damp scrape
+    } else if (event.type === 'tap' && event.weak) {
       // Each combo step climbs a pentatonic scale.
       const step = Math.min(event.combo - 1, 14);
       const note = SCALE[step % 5] + 12 * Math.floor(step / 5);
@@ -72,6 +79,17 @@ export function createAudio() {
       lastDrone = ctx.currentTime;
       if (event.scale < 1) tone(1500, 0.12, 0.06, { type: 'sine', slideTo: 2300 }); // glancing off
       else tone(620, 0.06, 0.05, { type: 'square', slideTo: 300 });
+    } else if (event.type === 'burst') {
+      noise(0.3, 0.6, 1800);
+      [0, 4, 7].forEach((n) => tone(392 * 2 ** (n / 12), 0.5, 0.18));
+    } else if (event.type === 'echo') {
+      tone(1320, 0.25, 0.14, { type: 'sine', delay: 0.08 });
+    } else if (event.type === 'moss') {
+      noise(0.25, 0.12, 380);
+    } else if (event.type === 'wound') {
+      tone(140, 0.55, 0.3, { type: 'sawtooth', slideTo: 560 });
+    } else if (event.type === 'tide') {
+      noise(0.55, 0.12, 600);
     } else if (event.type === 'fracture') {
       noise(0.4, 0.9, 900);
       tone(120, 0.4, 0.6, { slideTo: 50 });

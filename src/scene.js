@@ -9,7 +9,7 @@ import * as THREE from '../vendor/three/three.module.js';
 import { FRACTURES, GEMS, HUNT, RELICS, RELIC_RULES } from './config.js';
 import { derive, dronesAt, gemTrait, maxHp } from './game.js';
 import { MOSS_GAP, flowerSpots, holeSpots, mossSpot } from './targets.js';
-import { tasteOf } from './tastes.js';
+import { tasteOf, tideAt } from './tastes.js';
 import { formatNumber } from './format.js';
 import { CRACK_BURSTS, buildGem, breakUp, centerOf, frontHit, growCracks, leakHue, moveSolid } from './gems.js';
 import { createCracks, crystalMesh, dispose, weakLights } from './crystal.js';
@@ -149,6 +149,8 @@ export function createScene(canvas, overlay) {
     heart: { value: new THREE.Vector3(0, 0, -0.1) },
     heat: { value: 0 },
     weak: { value: weakLights() },
+    water: { value: new THREE.Vector4() },
+    rust: { value: 0 },
   };
 
   const shards = [];
@@ -179,6 +181,8 @@ export function createScene(canvas, overlay) {
   let weaks = []; // a weak point on a flower also has the number of its `petal`
   let trait = {}, taste = null; // the gem's rules, and what the player has built up on it
   let wanted = 1; // weak points to show at once
+  let rusted = 0; // how much rust shows; eases towards the combo
+  let rustLumps = 0;
   let flower = null; // the petals' spots, on a Blooming gem
   let holes = []; // on a Hollow gem
   const mossSpots = new Map(); // by the patch's id
@@ -427,6 +431,7 @@ export function createScene(canvas, overlay) {
       ...look,
       tint: { value: look.tint.value.clone().multiply(look.tint.value).multiply(look.tint.value) },
       weak: { value: weakLights() },
+      water: { value: new THREE.Vector4() },
       heart: { value: new THREE.Vector3() },
       heat: { value: 0.2 },
     };
@@ -447,9 +452,9 @@ export function createScene(canvas, overlay) {
     }
   }
 
-  function label(x, y, text, size, color, life = 0.8) {
+  function label(x, y, text, size, color, life = 0.8, delay = 0) {
     if (labels.length >= MAX_LABELS) labels.shift();
-    labels.push({ x: x + rand(-12, 12), y, text, size, color, life, age: 0 });
+    labels.push({ x: x + rand(-12, 12), y, text, size, color, life, age: -delay });
   }
 
   const ring = (x, y, size, life, ringHue = hue) => rings.push({ x, y, size, life, hue: ringHue, age: 0 });
@@ -535,8 +540,33 @@ export function createScene(canvas, overlay) {
         label(cx + R * 0.5, cy - R * 0.55, formatNumber(event.damage), event.scale > 1 ? 21 : 15, event.scale > 1 ? '#a8e4ff' : resisted ? RESIST_COLOR : '#a9c4bf');
         break;
       }
-      case 'burst':
+      case 'burst': {
+        const spots = event.from === 'moss' ? [mossSpots.get(event.id)].filter(Boolean) : flower ?? [];
+        const from = { x: cx, y: cy };
+        if (spots.length) {
+          const seen = spots.map(weakOnScreen);
+          for (const axis of ['x', 'y']) from[axis] = seen.reduce((sum, p) => sum + p[axis], 0) / seen.length;
+        }
+        ring(from.x, from.y, R * 0.8, 0.5);
+        strike('burst', from.x, from.y, { dull: resisted && !trait.soften });
+        throwShards(from.x, from.y, 14, 3);
+        label(from.x, from.y - 34, formatNumber(event.damage), 34, hsl(hue, 85, 84), 1);
+        shake = Math.max(shake, 0.4);
+        flare = 1;
         if (event.from === 'petals') newFlower();
+        break;
+      }
+      case 'echo':
+        ring(x, y, R * 0.8, 0.45);
+        label(x + R * 0.2, y + 8, formatNumber(event.damage), 20, '#ffe9bd', 0.7, 0.08);
+        break;
+      case 'rust':
+        rustLumps += 1;
+        if (rustLumps % 2) label(cx - R * 0.5, cy + R * 0.35, formatNumber(event.damage), 15, '#e0a088');
+        break;
+      case 'wound':
+        for (const size of [1.3, 1.7]) ring(cx, cy, R * size, 0.6);
+        flash = Math.max(flash, 0.3);
         break;
       case 'fracture':
         if (event.level > level) {
@@ -771,6 +801,12 @@ export function createScene(canvas, overlay) {
       if (showWeak && weaks[i]) light.set(...weaks[i].point, weakStrength(weaks[i]) * 0.9);
       else light.w = 0;
     });
+    const high = trait.high ?? 1;
+    const share = trait.cycle ? (tideAt(trait, taste.tide) - trait.low) / (high - trait.low) : 0;
+    look.water.value.set(-0.75 + 1.4 * share, trait.cycle ? 1 : 0, calmQuery.matches ? 0 : 1, time % 1000);
+    const corroded = trait.rust ? 0.15 + 0.85 * (state.combo / derive(state).comboMax) : 0;
+    rusted += ((state.combo > 0 ? corroded : 0) - rusted) * (1 - Math.exp(-sinceDraw * 2));
+    look.rust.value = trait.rust && rusted > 0.01 ? rusted : 0;
     // A gem hiding a find leaks another colour, kept dimmer so it does not turn white.
     const leaking = isHiding(state);
     const nextHue = leaking ? leakHue(hue) : (hue + 20) % 360;
@@ -995,6 +1031,33 @@ export function createScene(canvas, overlay) {
     ctx.restore();
   }
 
+  /** The ring that fills as the engine is wound, then spins and runs down. */
+  function drawWinding() {
+    const rushing = taste.rush > 0;
+    const share = rushing ? taste.rush / trait.rush : taste.wind / trait.winds;
+    const r = R * 1.12, start = -Math.PI / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.strokeStyle = 'rgba(12, 10, 24, 0.55)';
+    ctx.lineWidth = 9;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r, start, start + TAU * share);
+    ctx.strokeStyle = hsl(hue, 90, rushing ? 86 : 72, rushing ? 1 : 0.85);
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    // Teeth: one for each weak point needed.
+    if (rushing && !calmQuery.matches) ctx.rotate(time * 5);
+    for (let i = 0; i < trait.winds; i++) {
+      ctx.rotate(TAU / trait.winds);
+      ctx.fillStyle = hsl(hue, 80, 80, rushing ? 0.95 : 0.4);
+      ctx.fillRect(-1.5, -r - (rushing ? 11 : 7), 3, rushing ? 8 : 5);
+    }
+    ctx.restore();
+  }
+
   /** How many more hits a sticky point will take: a mark for each, below its ring. */
   function drawMarks(weak, index) {
     const { x, y } = weakOnScreen(weak);
@@ -1101,6 +1164,7 @@ export function createScene(canvas, overlay) {
 
     ctx.textAlign = 'center';
     for (const l of labels) {
+      if (l.age < 0) continue;
       const t = l.age / l.life;
       ctx.globalAlpha = 1 - t ** 3;
       ctx.font = `700 ${l.size}px "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif`;
@@ -1136,6 +1200,7 @@ export function createScene(canvas, overlay) {
       holes.forEach(drawHole);
       taste.moss.forEach(drawMoss);
       if (flower) drawFlower();
+      if (trait.winds) drawWinding();
       weaks.forEach(drawWeakPoint);
       if (trait.stick) weaks.forEach(drawMarks);
     }

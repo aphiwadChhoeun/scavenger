@@ -223,27 +223,31 @@ function strike(state, kind, { point = null, hole = false, rushed = false, moss 
   const inside = hole && trait.hole > 1;
   let aim = inside ? trait.hole : 1;
   let held = false;
+  let step = null; // how far this hit takes the player towards something
   if (point !== null && trait.stick) {
     const hits = taste.stick[point] ?? 0;
+    step = { kind: 'stick', count: hits + 1 };
     aim *= trait.stick[hits];
     taste.stick[point] = (hits + 1) % trait.stick.length;
     held = taste.stick[point] > 0;
   }
   if (point !== null && taste.rush > 0) aim *= trait.trueHit ?? 1;
+  if (point !== null && trait.petals) {
+    taste.petals[point] = true;
+    step = { kind: 'petal', count: taste.petals.filter(Boolean).length };
+  }
+  if (weak && trait.winds && taste.rush <= 0) step = { kind: 'wind', count: taste.wind + 1 };
   const scale = tapScale(state);
   const damage = stats.tapDamage * stats.comboBonus * (weak ? stats.crit : 1) * aim * scale;
   const { shards, events } = dealDamage(state, damage, stats);
   const type = kind === 'lightning' ? 'lightning' : 'tap';
-  const result = [{ type, weak, damage, scale, shards, combo: state.combo, point, held, rushed, hole: inside, moss }, ...events];
+  const result = [{ type, weak, damage, scale, shards, combo: state.combo, point, held, rushed, hole: inside, moss, step }, ...events];
   if (!weak) return result;
-  if (trait.winds && taste.rush <= 0) result.push(...wind(taste, trait));
+  if (step?.kind === 'wind') result.push(...wind(taste, trait));
   if (trait.echo) result.push(...extra(state, 'echo', damage * trait.echo));
-  if (trait.petals && point !== null) {
-    taste.petals[point] = true;
-    if (taste.petals.filter(Boolean).length >= trait.petals) {
-      taste.petals = [];
-      result.push(...burst(state, 'petals'));
-    }
+  if (step?.kind === 'petal' && step.count >= trait.petals) {
+    taste.petals = [];
+    result.push(...burst(state, 'petals'));
   }
   return result;
 }
@@ -292,7 +296,8 @@ const STEP = 0.1;
 export function tick(state, dt, random = Math.random) {
   runHunt(state, dt);
   const { cycle } = gemTrait(state);
-  if (cycle) state.taste.tide = (state.taste.tide + dt) % cycle;
+  const water = state.taste.tide;
+  if (cycle) state.taste.tide = (water + dt) % cycle;
   const beside = dronesAt(state, state.gem);
   if (!beside) state.gems[state.drones].shard += awayRate(state, state.drones) * dt;
   if (state.combo > 0 && !state.reveal) {
@@ -307,6 +312,7 @@ export function tick(state, dt, random = Math.random) {
   }
   if (state.fuse > 0) state.fuse = Math.max(0, state.fuse - dt);
   const grown = runTaste(state, dt);
+  if (water < cycle / 2 && water + dt >= cycle / 2) grown.push({ type: 'tide' }); // high water
   if (state.respawn > 0) return grown; // rust broke it
   const { droneDamage, droneRate } = derive(state);
   if (!beside || !droneDamage || (has(state, 'echo') && state.combo === 0)) return grown;

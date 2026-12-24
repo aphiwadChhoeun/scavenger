@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HITS, answer, caveLevel, evenOut } from '../src/cavelight.js';
 
-const RISING = ['tap', 'weak', 'fracture', 'break'];
+const RISING = ['tap', 'weak', 'burst', 'fracture', 'break'];
 
 test('bigger events change the cave more', () => {
   for (const effect of ['light', 'ripple', 'sparks']) {

@@ -266,3 +266,17 @@ test('the estimated gain is safe for every kind of player', () => {
     for (const share of [0, 1]) assert.ok(gain(4, share) > 0 && Number.isFinite(gain(4, share)), GEMS[gem].name);
   }
 });
+
+test('hits say how far along a flower, a sticky point or the winding is', () => {
+  const step = (gem, aims) => { const s = at(gem); return aims.map((point) => g.tap(s, { weak: true, point })[0].step); };
+  assert.deepEqual(step(1, [0, 0, 0]), [1, 2, 3].map((count) => ({ kind: 'stick', count })));
+  assert.deepEqual(step(5, [0, 1]), [1, 2].map((count) => ({ kind: 'petal', count })));
+  assert.deepEqual(step(8, [0, 0]), [1, 2].map((count) => ({ kind: 'wind', count })));
+  assert.deepEqual(step(0, [0]), [null]);
+});
+test('high water is announced once each tide', () => {
+  const s = at(2);
+  let crests = 0;
+  g.advance(s, 24, (events) => { crests += events.filter((e) => e.type === 'tide').length; });
+  assert.equal(crests, 3);
+});

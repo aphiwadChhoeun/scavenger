@@ -32,10 +32,24 @@ const GEM_FRAGMENT = /* glsl */ `
   uniform vec3 heart;  // where that light sits
   uniform float heat;  // how bright it is
   uniform vec4 weak[${MAX_WEAK}]; // position of each weak point, and its strength
+  uniform vec4 water;  // the tide inside: its height, how much it shows, its ripple, and time
+  uniform float rust;  // how much of the surface has corroded
   uniform mat4 modelMatrix;
   varying vec3 vPos;
   varying vec3 vNormal;
   varying vec3 vEye;
+
+  float grain(vec3 p) {
+    return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+  }
+  float mottle(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(grain(i), grain(i + vec3(1, 0, 0)), f.x), mix(grain(i + vec3(0, 1, 0)), grain(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(grain(i + vec3(0, 0, 1)), grain(i + vec3(1, 0, 1)), f.x), mix(grain(i + vec3(0, 1, 1)), grain(i + vec3(1, 1, 1)), f.x), f.y),
+      f.z);
+  }
 
   float lamp(vec3 d, vec3 at, float inner, float outer) {
     return smoothstep(outer, inner, dot(d, at));
@@ -159,6 +173,17 @@ const GEM_FRAGMENT = /* glsl */ `
     }
 
     color += bevel * (tint * 0.3 + 0.02) * (0.6 + 0.8 * max(n.y, 0.0));
+    if (water.y > 0.0) {
+      float over = vPos.y - water.x - water.z * sin(vPos.x * 11.0 + water.w * 2.4) * 0.02;
+      color += water.y * (glow * 0.16 * step(over, 0.0) + vec3(0.65, 0.9, 1.0) * 1.3 * exp(-over * over * 2200.0));
+    }
+    if (rust > 0.0) {
+      // It creeps in from the edges, in flakes.
+      float flake = mottle(vPos * 9.0) * 0.6 + mottle(vPos * 23.0) * 0.4;
+      float cover = smoothstep(0.0, 0.07, rust * 1.15 - flake - min(edge, 0.4) * 0.9);
+      vec3 crust = mix(vec3(0.1, 0.035, 0.015), vec3(0.42, 0.17, 0.06), mottle(vPos * 47.0)) * (0.5 + 0.5 * max(n.y + 0.4, 0.0));
+      color = mix(color, crust, cover * 0.88);
+    }
     #ifdef GLOWING
     // Highlights stay brighter than white, for bloom.js to spread and tone down.
     gl_FragColor = vec4(min(pow(max(color, 0.0), vec3(1.4)) * 0.95, vec3(6.0)), 1.0);
