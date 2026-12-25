@@ -122,6 +122,12 @@ export function createAudio() {
     } else if (event.type === 'craft') {
       noise(0.15, 0.5, 2600);
       [0, 7, 12, 19].forEach((n, i) => tone(392 * 2 ** (n / 12), 0.5, 0.3, { delay: i * 0.08 }));
+    } else if (event.type === 'coat') {
+      noise(0.45, 0.35, 1500); // brushed on
+      [0, 5, 9].forEach((n, i) => tone(330 * 2 ** (n / 12), 0.45, 0.2, { type: 'sine', delay: i * 0.07 }));
+    } else if (event.type === 'dry') {
+      noise(0.35, 0.18, 900);
+      tone(330, 0.5, 0.14, { type: 'sine', slideTo: 220 });
     } else if (event.type === 'buy') {
       tone(520, 0.1, 0.25, { slideTo: 780 });
     }

@@ -1,9 +1,9 @@
 // The HTML around the canvas. Rows are built once and then only updated, so
 // buttons never vanish under the player's finger. Rows for gems that are not
 // open yet stay hidden.
-import { CRYSTAL_COST, GEMS, MASTERY, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
-import { canCraft, derive, dronesAt, gemTrait, maxConvert, maxHp, relicOpen, topLevel, upgradeCost } from './game.js';
-import { lookAt, nextUnlock } from './tastes.js';
+import { COAT, COATINGS, CRYSTAL_COST, GEMS, MASTERY, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
+import { canCoat, canCraft, coatFits, coatOpen, coatPrice, derive, dronesAt, gemTrait, maxConvert, maxHp, relicOpen, rules, topLevel, upgradeCost } from './game.js';
+import { coatStrengthAt, coatingOf, nextUnlock } from './tastes.js';
 import { formatNumber } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +23,9 @@ function tint(node, gem) {
   return node;
 }
 const NEEDS_DRONES = ['hive', 'echo'];
+const ASK_SECONDS = 4, DOUBLE_CLICK = 0.4; // how long replacing a coating waits for its second press, and the soonest that counts
+
+const timeLeft = (seconds) => (seconds > 60 ? `${Math.ceil(seconds / 60)} min` : `${Math.ceil(seconds)} s`);
 
 const ICONS = {
   twin: '<path d="M8 3l4 8-4 10-4-10z"/><path d="M16 2l4 9-4 9-4-9z" opacity=".65"/>',
@@ -53,9 +56,67 @@ export function createUi(actions) {
     const button = el('button', { className: 'buy', type: 'button', onclick: () => actions.buy(upgrade.id) });
     const cost = el('p', { className: 'held' }, held, go);
     const row = tint(el('div', { className: 'row' }, el('div', {}, el('h3', {}, upgrade.name, level), el('p', { textContent: upgrade.text }), cost), button), i);
-    $('workshop').append(row);
+    $('upgrades').append(row);
     return { gem: i, upgrade, row, level, held, go, button };
   });
+
+  let asking = null; // the coating the player may put in place of another, and since when
+  const coatRows = COATINGS.map((coating, i) => {
+    const left = el('span'), rule = el('p'), held = el('p', { className: 'held' }), advice = el('p', { hidden: true });
+    const button = el('button', { className: 'buy', type: 'button', onclick: () => pressCoat(i) });
+    const row = tint(el('div', { className: 'row coating' }, el('div', {}, el('h3', {}, coating.name, left), rule, held, advice), button), i);
+    $('coatings').append(row);
+    return { gem: i, row, left, rule, held, advice, button };
+  });
+  let latest = null; // the state last shown, for presses
+
+  /** Buy a coat, but ask first if that throws another one away. */
+  function pressCoat(gem) {
+    const { coat } = latest;
+    const now = performance.now() / 1000;
+    if (coat && coat.gem !== gem) {
+      const waited = asking?.gem === gem ? now - asking.since : Infinity;
+      if (waited < DOUBLE_CLICK) return;
+      if (waited > ASK_SECONDS) {
+        asking = { gem, since: now };
+        updateCoatings(latest);
+        return;
+      }
+    }
+    asking = null;
+    actions.coat(gem);
+  }
+
+  function updateCoatings(state) {
+    latest = state;
+    const { coat } = state;
+    if (asking && (!coat || performance.now() / 1000 - asking.since > ASK_SECONDS)) asking = null;
+    $('coatings').hidden = !coatRows.some(({ gem }) => coatOpen(state, gem));
+    if ($('coatings').hidden) return;
+    setText($('coat-note'), `Gives your mining another gem's taste. A coat lasts ${COAT.seconds / 60} minutes and wears only while you mine.`);
+    for (const { gem, row, left, rule, held, advice, button } of coatRows) {
+      row.hidden = !coatOpen(state, gem);
+      if (row.hidden) continue;
+      const active = coat?.gem === gem;
+      const { crystal, shard, best } = state.gems[gem], price = coatPrice(state, gem);
+      const { text, drone } = coatingOf(gem, coatStrengthAt(best));
+      row.classList.toggle('active', active);
+      setText(left, active ? `${timeLeft(coat.seconds)} left` : '');
+      setText(rule, text);
+      setText(held, `${formatNumber(crystal)} / ${formatNumber(price)} ${GEMS[gem].name} crystals`);
+      held.classList.toggle('met', crystal >= price);
+      const full = !coatFits(state, gem);
+      const label = full ? 'Full' : active ? `Add ${COAT.seconds / 60} min` : asking?.gem === gem ? `Replace ${COATINGS[coat.gem].name}?` : 'Coat';
+      setText(button, label);
+      button.disabled = !canCoat(state, gem);
+      button.setAttribute('aria-label', `${label}: ${COATINGS[gem].name} coating, ${formatNumber(price)} ${GEMS[gem].name} crystals`);
+      const tips = [];
+      if (!full && crystal < price && crystal + Math.floor(shard / CRYSTAL_COST) >= price) tips.push('Make crystals on the Exchange tab.');
+      if (active && drone && !dronesAt(state, state.gem)) tips.push('Needs the drones with you.');
+      advice.hidden = !tips.length;
+      setText(advice, tips.join(' '));
+    }
+  }
 
   const picks = GEMS.map((gem, i) => {
     const button = tint(el('button', { type: 'button', title: gem.name, onclick: () => actions.pickGem(i) }), i);
@@ -169,7 +230,7 @@ export function createUi(actions) {
     const send = el('button', { className: 'go', type: 'button', onclick: () => actions.sendDrones(send.dataset.recall ? null : i) });
     visit.setAttribute('aria-label', `Go to ${gem.name}`);
     const taste = el('span', { className: 'trait' }), rules = el('p');
-    const steps = MASTERY.looks.map((step) => el('span', { textContent: step }));
+    const steps = MASTERY.steps.map((step) => el('span', { textContent: step }));
     const track = el('div', { className: 'mastery' }, ...steps), next = el('p', { className: 'next' });
     track.setAttribute('role', 'img');
     const row = tint(el('div', { className: 'row gem-row' }, el('div', {}, el('h3', {}, gem.name, level, taste),
@@ -182,14 +243,15 @@ export function createUi(actions) {
   function updateMastery(state, { gem, taste, rules, steps, track, next }) {
     const { name, text } = gemTrait(state, gem);
     const { best } = state.gems[gem];
-    const reached = lookAt(best), goal = nextUnlock(best);
+    const reached = MASTERY.steps.filter((step) => best >= step).length, goal = nextUnlock(best);
     setText(taste, name);
     setText(rules, text);
     steps.forEach((step, i) => step.classList.toggle('met', i < reached));
     track.setAttribute('aria-label', `Mastery: ${reached} of ${steps.length} steps reached`);
     setText(next, goal === null ? 'Mastered'
       : MASTERY.stronger.includes(goal) ? `Next: break level ${goal} for a stronger ${name} and a new look`
-        : `Next: break level ${goal} for the final look`);
+        : MASTERY.looks.includes(goal) ? `Next: break level ${goal} for a better coating and the final look`
+          : `Next: break level ${goal} for the ${COATINGS[gem].name} coating`);
   }
 
   function updateGems(state) {
@@ -218,20 +280,26 @@ export function createUi(actions) {
     $('tab-gems').classList.toggle('ready', anyFresh);
   }
 
-  /** The gem's trait and, on a Volatile gem, how long is left to earn its bonus. */
+  /** The gem's trait and the coating on it and, if either is timed, how long is left to earn its bonus. */
   function updateTrait(state) {
-    const trait = gemTrait(state);
-    $('fuse').hidden = !trait.seconds;
-    setText($('gem-trait'), trait.name);
-    let text = trait.text;
-    if (trait.seconds) {
-      const left = state.fuse ?? trait.seconds;
-      $('fuse-fill').style.transform = `scaleX(${left / trait.seconds})`;
-      if (state.respawn <= 0 && state.fuse !== null) {
-        text = left > 0 ? text.replace(`${trait.seconds} s`, `${Math.ceil(left)} s`) : 'Too slow for the bonus. The next gem gets a new timer.';
-      }
+    const trait = gemTrait(state), { seconds } = rules(state);
+    const left = state.fuse ?? seconds;
+    $('fuse').hidden = !seconds;
+    if (seconds) $('fuse-fill').style.transform = `scaleX(${left / seconds})`;
+    let { text } = trait;
+    if (trait.seconds && state.respawn <= 0 && state.fuse !== null) {
+      text = left > 0 ? text.replace(`${seconds} s`, `${Math.ceil(left)} s`) : 'Too slow for the bonus. The next gem gets a new timer.';
     }
+    setText($('gem-trait'), trait.name);
     setText($('trait-text'), text);
+    $('coat-text').hidden = !state.coat;
+    if (!state.coat) return;
+    const { gem } = state.coat;
+    const coating = coatingOf(gem, coatStrengthAt(state.gems[gem].best));
+    if ($('coat-text').dataset.gem !== String(gem)) tint($('coat-text'), $('coat-text').dataset.gem = gem);
+    let note = gem === state.gem ? ', resting on its own gem' : '';
+    if (!note && coating.seconds && state.fuse !== null && state.respawn <= 0) note = left > 0 ? `. Break it in ${Math.ceil(left)} s` : '. Too slow for the bonus';
+    setText($('coat-text'), `${coating.name} coating: ${timeLeft(state.coat.seconds)} left${note}`);
   }
 
   /** Cheap enough to run every frame. */
@@ -309,6 +377,7 @@ export function createUi(actions) {
       });
     }
     $('surfaced-below').hidden = !state.reveal;
+    updateCoatings(state);
     updateRelics(state);
     updateGems(state);
   }

@@ -28,7 +28,7 @@
       <div class="health" id="health" role="progressbar" aria-label="Gem health" aria-valuemin="0" aria-valuemax="100">
         <div id="health-fill"></div><span id="health-text"></span>
       </div>
-      <div class="trait-note"><div id="fuse"><i id="fuse-fill"></i></div><p id="trait-text"></p></div>
+      <div class="trait-note"><div id="fuse"><i id="fuse-fill"></i></div><p id="trait-text"></p><p id="coat-text" hidden></p></div>
     </header>
     <div id="combo" class="combo" hidden><strong id="combo-count"></strong><span id="combo-bonus"></span><i id="combo-timer"></i></div>
     <div id="away" class="away" hidden><span id="away-text"></span><button id="recall" class="quiet" type="button">Recall</button></div>
@@ -43,7 +43,13 @@
       <button role="tab" id="tab-relics" aria-controls="relics" aria-selected="false" tabindex="-1" type="button">Relics</button>
       <button role="tab" id="tab-gems" aria-controls="gems" aria-selected="false" tabindex="-1" type="button">Gems</button>
     </div>
-    <section role="tabpanel" id="workshop" aria-labelledby="tab-workshop"></section>
+    <section role="tabpanel" id="workshop" aria-labelledby="tab-workshop">
+      <div id="upgrades"></div>
+      <div id="coatings" hidden>
+        <h2 class="group">Coatings</h2>
+        <p id="coat-note" class="note"></p>
+      </div>
+    </section>
     <section role="tabpanel" id="exchange" aria-labelledby="tab-exchange" hidden>
       <p id="surfaced-below" class="surfaced" role="status" hidden>Something has surfaced. Go back to the Workshop to see it.</p>
     </section>

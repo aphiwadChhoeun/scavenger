@@ -163,6 +163,7 @@ test('a break says when it reaches a mastery step', () => {
   };
   assert.equal(broken(4, 5), 5);
   assert.equal(broken(5, 6), null);
+  assert.equal(broken(9, 10), 10); // its coating
   assert.equal(broken(8, 5), null); // broken before
 });
 

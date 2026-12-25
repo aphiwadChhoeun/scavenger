@@ -1,5 +1,5 @@
 import * as game from './game.js';
-import { GEMS, MASTERY, UPGRADES } from './config.js';
+import { COATINGS, GEMS, MASTERY, UPGRADES } from './config.js';
 import { createScene } from './scene.js';
 import { createExchange } from './exchange.js';
 import { createAudio } from './audio.js';
@@ -72,9 +72,12 @@ function handle(events, at) {
     }
     if (event.type === 'break' && event.mastery !== null) {
       const { mastery } = event;
-      const gain = MASTERY.stronger.includes(mastery) ? `${game.gemTrait(state).name} is stronger, and it has a new look` : 'its final look';
+      const gain = MASTERY.stronger.includes(mastery) ? `${game.gemTrait(state).name} is stronger, and it has a new look`
+        : MASTERY.looks.includes(mastery) ? 'its coating is better, and it has its final look'
+          : 'its coating is in the Workshop';
       news = `${GEMS[state.gem].name} mastery ${mastery}: ${gain}.`;
     }
+    if (event.type === 'dry') news ??= `The ${COATINGS[event.gem].name} coating has worn off.`;
   }
   showNews();
 }
@@ -91,6 +94,9 @@ const ui = createUi({
   },
   craft(id) {
     if (game.craft(state, id)) changed({ type: 'craft' });
+  },
+  coat(gem) {
+    if (game.coat(state, gem)) changed({ type: 'coat' });
   },
   toggleRelic(id) {
     if (game.toggleRelic(state, id)) changed({ type: 'buy' });

@@ -160,7 +160,7 @@ function climb(state) {
   mined.level += 1;
   const opens = state.gem === state.open - 1 && mined.best >= OPEN_LEVEL && state.open < GEMS.length;
   if (opens) state.open += 1;
-  const mastery = MASTERY.looks.includes(mined.best) ? mined.best : null;
+  const mastery = MASTERY.steps.includes(mined.best) ? mined.best : null;
   return { newLevel: true, opened: opens ? state.open - 1 : null, mastery };
 }
 
