@@ -4,9 +4,9 @@ As of 2026-12-24, version 0.1. For whoever picks this up next, person or agent.
 
 ## Where things stand
 
-The core loop is playable: tapping, weak points, combos, fractures, drones that can mine a second gem, ten gems with their own levels, shards, crystals and upgrade, a taste for every gem that grows with mastery, five relics, a collection of ten rare finds, saving and pay while away. Exchange shows a converter machine that animates every conversion. The gem hangs in a cavern that its light reveals.
+The core loop is playable: tapping, weak points, combos, fractures, drones that can mine a second gem, ten gems with their own levels, shards, crystals and upgrade, a taste for every gem that grows with mastery, ten coatings that carry a taste to other gems, five relics, a collection of ten rare finds, saving and pay while away. Exchange shows a converter machine that animates every conversion. The gem hangs in a cavern that its light reveals.
 
-**Next up:** coatings, part 2 of [the mastery design](docs/superpowers/specs/2026-12-24-gem-mastery-coatings-design.md). The owner wants to play part 1 first, so ask how it felt before planning it. GDD section 9 lists what may follow. The owner keeps copies of the GDD and the gem levels design at `/Users/achhoeun/src/agent/docs/specs/`; those copies were not updated for tastes.
+**Next up:** nothing is planned. [The mastery design](docs/superpowers/specs/2026-12-24-gem-mastery-coatings-design.md) is built, both parts, but no person has played the coatings. Ask the owner how tastes and coatings feel before adding more; GDD section 9 lists what may follow. The owner keeps copies of the GDD and the gem levels design at `/Users/achhoeun/src/agent/docs/specs/`; those copies were not updated for tastes or coatings.
 
 The design document is [docs/GDD.md](docs/GDD.md). It covers what the game should be; this file covers the code. The owner keeps a copy at `/Users/achhoeun/src/agent/docs/specs/2026-12-22-scavenger-gdd.md`, so update both together.
 
@@ -39,6 +39,8 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - `storage.js` opens the save. It copies a version 1 save to `scavenger-save-v1` before starting a new game, and turns saving off if that copy fails.
 - Relic effects are in `derive()`, `tap()` and `tick()` in `game.js`. `tick()` takes an optional `random` function, so tests can control rare finds.
 - A gem's taste is its `trait` in the code. The numbers are `TRAITS` in `config.js`; a list holds one value for each strength. `gemTrait(state, gem)` in `game.js` returns the values for that gem's mastery, which comes from `best`. Pay while away ignores tastes. The Volatile timer is `state.fuse`; a damaged gem loads with it spent, so reloading cannot restart it.
+- A coating is `state.coat`, `{ gem, seconds }` or `null`. `rules(state)` in `game.js` merges the gem's own taste with it, through `rulesOf()` in `tastes.js`; play and the scene read only that. `gemTrait()` is the gem's own taste alone, for labels. The merged objects are shared and frozen, so don't change them.
+- `tick()` runs `wear()` before mining. A coating wears only while `state.sinceDamage` is under `COAT.pause`. When it runs out, `setCoat()` drops what the coating had built up and keeps the gem's own progress, and a `dry` event is returned.
 - What a player builds up on a gem (moss, petals, winding, the tide) is `state.taste`, from `freshTaste()`. It is not saved, on purpose. `strike()`, `scrape()` and `runTaste()` in `game.js` change it.
 - `scene.js` places targets and reports what a tap hit through `hitTest()`; the rules decide what that means. `scene.update()` returns weak points that faded, and `main.js` passes them to `game.lapse()`. `match()` in `scene.js` follows the state rather than events, so moss that grew behind Exchange is there on return.
 - Damage events carry `scale`, which `scene.js` and `audio.js` use to dull weakened hits. Hits also carry `step`: how far along a flower, a sticky point or the winding is.
@@ -72,6 +74,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - **New relic:** add it to `RELICS` with two `gems` and a `price` in crystals of each, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
 - **New drone look:** add it to `LOOKS` and add its model to `createModels()`. The tests check its size and that its outline differs from the others.
 - **New taste:** add it to `TRAITS` and name it on a gem in `GEMS`. `tap`, `drone`, or `seconds` with `breakBonus` work without other changes, and so does its label. Anything new also needs `expectedGain()`, the player in `simulate.js` and the taste tests in `balance.test.js`.
+- **Change or add a coating:** `COATINGS` in `config.js`, one for each gem in the same order. A list holds the first and improved values. The fields are the same ones tastes use, so `rulesOf()` decides how each combines with a gem's own. Then run `test/coatbalance.test.js`: no coating may slow any gem down, or be best everywhere.
 - **Another object:** change its drawing in `objects.js`, in the same order as `GEMS`. Then check that someone who has not been told can name it.
 - **See a find now:** open `?debug`, run `scavenger.state.sinceFind = 1e4`, then change to a gem whose find is missing.
 - **New event:** return it from `game.js`, then handle it in `play()` in `scene.js` and `audio.js`.
@@ -89,7 +92,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 171 tests pass: 35 for the core rules, 33 for tastes and mastery, 8 for where targets go, 23 for rare finds, 15 for relics, 13 for the three first traits, 9 for the balance targets, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 5 for how drones move, 3 for their models and 2 for the objects.
+- 213 tests pass: 35 for the core rules, 35 for coatings, 33 for tastes and mastery, 23 for rare finds, 15 for relics, 13 for the three first traits, 9 for where targets go, 9 for the balance targets, 6 for the balance of coatings, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 5 for how drones move, 3 for their models and 2 for the objects.
 - Balance, by simulation only: the targets in the gem levels spec, for a mixed player and four others.
 
 Gem levels and materials, in the desktop app's built-in browser with no console errors:
@@ -112,6 +115,16 @@ Gem tastes and mastery, in the same browser with no console errors, on a clock d
 - A frame took about 6.6 ms with twelve drones, the same with and without the mastery looks.
 
 Not checked for tastes: play by a person or in real time, how the new sounds sound, and frame rate in a visible window.
+
+Coatings, in the same browser with no console errors, on the same kind of scripted clock:
+
+- All 90 pairs of gem and coating: the scene draws what the rules say. Four pairs were looked at closely.
+- The Workshop rows: hidden, buying, adding time, full, too few crystals, and asking before replacing, including a double-click. Buying with the keyboard, and a phone-sized layout.
+- A coating bought, replaced and run out behind Exchange; holes appearing for one bought midway through a gem; and a reload with one active.
+- A new game played by a script up to its first coating.
+- With twelve drones on Violet Engine, a frame took the same time with and without the Peridot coating.
+
+Not checked for coatings: play by a person or in real time, their sounds, and frame rate in a visible window.
 
 Drones, in the same browser with no console errors: all six looks and mixed fleets, seven of the ten gems, firing, the bounce off Brass Idol, sent away, recalled and upgraded, forced reduced motion, a phone-sized layout, and Exchange and back. On integrated AMD graphics at about 1000 x 750 a frame with twelve took 6.3 to 7.4 ms, 0.5 to 1.2 ms more than the old drones and about 2 to 3 ms more than none.
 

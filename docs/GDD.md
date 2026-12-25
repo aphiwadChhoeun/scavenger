@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-22
 - **Code:** `/Users/achhoeun/src/dev/scavenger` (start with `HANDOFF.md`)
-- **Updated:** 2026-12-24, for gem tastes and mastery
+- **Updated:** 2026-12-24, for gem tastes, mastery and coatings
 - **Status:** version 0.1 is playable. Each section below is marked **Built**, **Planned** (in the original idea, details proposed) or **Proposed** (suggested, not decided).
 
 ## 1. Summary
@@ -89,10 +89,34 @@ The tide and moss affect taps, lightning, rust and bursts, never drones. Rust an
 | Break level | Unlock |
 | --- | --- |
 | 5 | Taste at strength 2, and glowing veins |
+| 10 | Its coating |
 | 15 | Taste at strength 3, and small crystals growing on the gem |
-| 20 | A floating crown |
+| 20 | Its coating improves, and a floating crown |
 
 **Known weakness:** at a Volatile gem's outgrown levels, a tap or two always earns its bonus. At strength 1 it adds at most 36% to that gem's pay before Shatter, and more as Shatter rises: about 66% at level 9. Strengths 2 and 3 add more and have not been measured.
+
+**Coatings.** A coating gives the player's mining another gem's taste, without its drawback. It is bought in the Workshop with the source gem's crystals, so an old gem is worth going back to.
+
+| Coating | On any other gem | First / improved |
+| --- | --- | --- |
+| Verdigris | Fractures leave holes, and 70% of new weak points open in one | x1.5 / 1.75 |
+| Amber | Weak points stay for three hits | +25%, +50% / +40%, +80% |
+| Sapphire | A tide lifts taps, never below normal | up to x1.45 / 1.65 |
+| Garnet | Rust while a combo lives | 0.5 / 0.7 weak hits a second at full combo |
+| Peridot | Moss grows without softening taps, and bursts when cleared | 2 / 2.5 weak hits |
+| Rose | Weak points open as flowers, and burst after five petals | 1.8 / 2.3 weak hits |
+| Glacier | Drones beside the player deal more | x1.4 / 1.6 |
+| Brass | Weak-point hits strike twice | second strike 25% / 40% |
+| Violet | 20 weak points wind a charge, then every tap counts as one, up to 5 a second | 2.5 / 3 s |
+| Ember | A bigger break bonus if tapped and broken within 15 s. Taps thaw Glacier Core from 35% | x2, taps 60% / x2.5, taps 100% |
+
+- One coating at a time. It follows the player between gems, and works together with each gem's own taste. On its own gem it does nothing and does not wear.
+- A coat lasts 10 minutes of mining. It wears only within 3 seconds of damage from taps or drones, and never while the game is closed. Buying the same one again adds 10 minutes, up to 60.
+- A different coating replaces the current one, and its remaining time is lost. The button asks for a second press.
+- The price is about 1 minute of the player's income from the source gem at its best level, so it rises as the player grows.
+- When two tastes meet: an amber-coated flower bursts a little at each petal, and a flower on a holed gem opens its first petal in a hole, which gives the rest of the flower the hole's bonus.
+
+**Known weakness:** Ember on Glacier Core gives about 1.9 times the income, more than any other pair, because it undoes that gem's drawback.
 
 ## 6. Materials (Built)
 
@@ -101,7 +125,7 @@ Each gem has its own shards and its own crystals. 100 shards make 1 crystal of t
 | Material | Source | Buys |
 | --- | --- | --- |
 | A gem's shards | Damage to that gem | That gem's upgrade (section 7) |
-| A gem's crystals | 100 of its shards | Every 10th level of its upgrade, and relics (section 8) |
+| A gem's crystals | 100 of its shards | Every 10th level of its upgrade, its coating (section 5), and relics (section 8) |
 
 **The converter machine.** Exchange shows a reactor that plays each conversion, in the colour of the gem being converted: it charges, clamps and strikes, and the new crystal flies to the wallet. Bigger orders are more violent. The crystals are added at the click, so the show never makes the player wait. Drones keep mining out of sight. A rare find they free pauses the game until the player returns to the gem.
 
@@ -131,7 +155,7 @@ The cost of the next level is base x 7^(gem - 1) x growth^level, in that gem's s
 - **With the player** they attack the gem the player is on.
 - **Sent away** they earn that gem's shards at 70% of their normal rate, more with Long haul, at the pay of its best broken level. They do not damage it or raise its level. If the player goes there, they fight.
 - **While the game is closed** the same rate applies, for up to 2 hours at first. It pays for the gem they were sent to, or the player's gem if they were not sent away. Absences under 1 minute do not use this rule.
-- Traits, combo and relics do not affect either kind of away pay.
+- Traits, coatings, combo and relics do not affect either kind of away pay.
 
 **Drone looks:** each of the first 12 levels adds a drone to the ring. Each level after that gives one drone the next look, so every purchase shows. This is visual only. After level 72 the look stays at Relic.
 
@@ -185,15 +209,14 @@ A gem hiding a find is sized to take a typical player at least 18 seconds; slow 
 
 ## 9. Later layers
 
-1. **Coatings (Planned).** Mastery 10 unlocks a coating that gives another gem this one's taste, paid for in its crystals. Part 2 of [the mastery design](superpowers/specs/2026-12-24-gem-mastery-coatings-design.md), to be planned after the owner has played part 1.
-2. **Prestige (Proposed).** Reset gems, materials and upgrades for a permanent currency and skill tree. Relics are kept.
-3. **Boss artifacts (Proposed).** A timed gem at certain levels.
+1. **Prestige (Proposed).** Reset gems, materials and upgrades for a permanent currency and skill tree. Relics are kept.
+2. **Boss artifacts (Proposed).** A timed gem at certain levels.
 
 **Out of scope for now:** multiplayer, leaderboards, daily quests, accounts, cloud saves and purchases.
 
 ## 10. Pacing
 
-From `npm run simulate`, which taps 4 times a second, hits the weak point on 30% of taps, plays each gem's taste, wears no relics, and chooses gems and upgrades by what they are worth. After 2 hours:
+From `npm run simulate`, which taps 4 times a second, hits the weak point on 30% of taps, plays each gem's taste, wears no relics or coatings, and chooses gems and upgrades by what they are worth. After 2 hours:
 
 | Gem | Opened at | Share of time | Level reached |
 | --- | --- | --- | --- |
@@ -207,6 +230,8 @@ From `npm run simulate`, which taps 4 times a second, hits the weak point on 30%
 | Brass Idol | 46 min | 8% | 6 |
 | Violet Engine | 61 min | 2% | 4 |
 | Ember Crown | 108 min | 2% | 2 |
+
+Always keeping a coating on opens the tenth gem at about the same time: 0.98 of the time for this player, and 0.8 to 1.08 for seven kinds. Single runs vary by several percent.
 
 Always sending the drones away ends with about 1 times the damage of always keeping them, across five kinds of simulated player. Given the choice, the simulated player always keeps them.
 

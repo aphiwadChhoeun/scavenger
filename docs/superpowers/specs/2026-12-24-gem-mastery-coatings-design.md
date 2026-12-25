@@ -1,6 +1,6 @@
 # Gem mastery and coatings
 
-- **Status:** approved by the owner on 2026-12-24. **Part 1 (tastes and mastery) built** the same day; part 2 (coatings) has [a plan](../plans/2026-12-24-gem-coatings.md) and is not built
+- **Status:** approved by the owner on 2026-12-24. **Both parts built** the same day. Part 2 followed [this plan](../plans/2026-12-24-gem-coatings.md); see "Changed while building part 2" at the end
 - **Replaces:** part 2 of [2026-12-23-gem-levels-materials-design.md](2026-12-23-gem-levels-materials-design.md), which was only an outline
 - **Read first:** `HANDOFF.md` and `docs/GDD.md`
 
@@ -90,6 +90,8 @@ The new tastes were tuned in the simulator on 2026-12-24. 70% of new weak points
 
 ## Coatings
 
+Some numbers below changed in tuning. `docs/GDD.md` has the final ones.
+
 A coating gives your mining another gem's taste. It comes from a gem at mastery 10 and is paid for in that gem's crystals.
 
 **A coating carries only the helpful side.** **(call)** First is mastery 10, improved is mastery 20.
@@ -168,7 +170,7 @@ Amber stays reserved for weak points, so none of these use it. Each taste has it
 
 ## Balance
 
-Tastes and coatings multiply damage by fixed amounts and stop at mastery 20, so they cannot compound. The taste numbers above are simulated. The coating numbers are not.
+Tastes and coatings multiply damage by fixed amounts and stop at mastery 20, so they cannot compound. The taste numbers above are simulated. The coating numbers were simulated later, and some changed.
 
 The final numbers are the builder's, tuned until these hold:
 
@@ -200,3 +202,12 @@ Each part gets its own plan. Each updates `docs/GDD.md` and `HANDOFF.md`.
 ## Left to the builder
 
 Final numbers, exact wording, visuals and sounds, how patches and petals are placed, how state is stored, and the order of work inside each part.
+
+# Changed while building part 2
+
+- **Numbers:** Sapphire rises to x1.45 / 1.65, Peridot bursts for 2 / 2.5, Rose bursts for 1.8 / 2.3, Violet lasts 2.5 / 3 s and counts 5 taps a second, and Ember first thaws Glacier Core to 60%.
+- **Amber on flowers:** each petal bursts once it has had its three hits, for three fifths of a flower's burst. Waiting for all fifteen hits made quick gems slower.
+- **Flowers and holes:** the first petal opens in a hole, and hitting it there gives the rest of the flower and its burst the hole's bonus. Otherwise a Rose coating made Verdigris slower.
+- **Steady buying:** "ahead by no more than 25%" is measured by when the tenth gem opens. The simulated players come out between 20% earlier and 8% later.
+- **Gain from a first coating:** the best cases reach 60%, above the 15-40% asked for "at least one kind of player", and Ember on Glacier Core about 88%.
+- **The label beside the gem** shows the coating's name and time left, not its rule. The rule is in the Workshop.
