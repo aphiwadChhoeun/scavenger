@@ -43,7 +43,8 @@ export const UPGRADES = [
 ];
 
 // Breaking these levels of a gem improves it for good, whichever level is mined.
-export const MASTERY = { stronger: [5, 15], looks: [5, 15, 20] };
+// `steps` is all of them.
+export const MASTERY = { stronger: [5, 15], looks: [5, 15, 20], coat: [10, 20], steps: [5, 10, 15, 20] };
 
 // Every gem has a taste, which the code calls its trait. A list holds one value
 // for each strength. `tap` and `drone` multiply damage from each. A "weak hit"
@@ -57,15 +58,36 @@ export const TRAITS = {
   tidal: { name: 'Tidal', cycle: 8, low: 0.7, high: [1.65, 1.95, 2.25], text: 'Taps deal up to x{high} at high water, and less at low.' },
   // Weak hits a second from rust, at full combo.
   corroding: { name: 'Corroding', rust: [0.5, 0.7, 0.9], text: 'While your combo lives, rust eats the gem.' },
-  // A patch grows every `every` seconds and takes `clear` taps. `burst` is in weak hits.
-  overgrown: { name: 'Overgrown', every: 4, most: 3, soften: 0.15, clear: 2, burst: [2.6, 3.1, 3.6], text: 'Moss softens taps. Tap it away for a burst.' },
-  blooming: { name: 'Blooming', petals: 5, burst: [1.5, 2, 2.5], text: 'Hit five petals in a row for a burst.' },
+  // A patch grows every `every` seconds and takes `clear` taps. Bursts are in weak hits.
+  overgrown: { name: 'Overgrown', every: 4, most: 3, soften: 0.15, clear: 2, mossBurst: [2.6, 3.1, 3.6], text: 'Moss softens taps. Tap it away for a burst.' },
+  blooming: { name: 'Blooming', petals: 5, petalBurst: [1.5, 2, 2.5], text: 'Hit five petals in a row for a burst.' },
   // `rate` is how many taps a second can count as weak points during the rush.
   wound: { name: 'Wound up', winds: 20, rush: [3, 3.5, 4], trueHit: 1.5, rate: 6, text: '{winds} weak points wind it up. Then every tap hits like one for {rush} s.' },
   frozen: { name: 'Frozen', tap: 0.35, drone: [2, 2.3, 2.6], text: 'Taps deal about a third. Drones deal x{drone}.' },
   mirrored: { name: 'Mirrored', drone: 0.25, echo: [0, 0.25, 0.5], text: ['Drones deal a quarter.', 'Drones deal a quarter. Weak points strike twice.', 'Drones deal a quarter. Weak points strike twice.'] },
   volatile: { name: 'Volatile', seconds: 15, breakBonus: [3, 3.5, 4], text: 'Tap it and break it within {seconds} s for x{breakBonus} break bonus.' },
 };
+
+// A coating lasts `seconds` of mining, up to `most`. It stops wearing `pause`
+// seconds after the gem last took damage. It costs `minutes` of the player's
+// income from the gem it comes from.
+export const COAT = { seconds: 600, most: 3600, pause: 3, minutes: 1 };
+
+// What each gem's taste does when it coats another gem: only the helpful side.
+// In the order of GEMS. A list holds the first value and the improved one.
+export const COATINGS = [
+  { name: 'Verdigris', hole: [1.5, 1.75], near: 0.7, text: 'Fractures leave holes. Taps inside one deal x{hole}.' },
+  { name: 'Amber', stick: [[1, 1.25, 1.5], [1, 1.4, 1.8]], text: 'Weak points stay for three hits, each stronger.' },
+  { name: 'Sapphire', cycle: 8, low: 1, high: [1.45, 1.65], text: 'A tide lifts your taps, up to x{high}.' },
+  { name: 'Garnet', rust: [0.5, 0.7], text: 'While your combo lives, rust eats the gem.' },
+  { name: 'Peridot', every: 4, most: 3, soften: 0, clear: 2, mossBurst: [2, 2.5], text: 'Harmless moss grows. Tap it away for a burst.' },
+  { name: 'Rose', petals: 5, petalBurst: [1.5, 2], text: 'Weak points open as flowers. Hit all five petals for a burst.' },
+  { name: 'Glacier', drone: [1.4, 1.6], text: 'Drones beside you deal x{drone}.' },
+  { name: 'Brass', echo: [0.25, 0.4], text: 'Weak points strike twice, the second time weaker.' },
+  { name: 'Violet', winds: 20, rush: [2.5, 3], trueHit: 1.5, rate: 6, text: '{winds} weak points wind a charge. Then every tap hits like one for {rush} s.' },
+  // `thaw` raises a gem's own tap damage to at least this.
+  { name: 'Ember', seconds: 15, breakBonus: [2, 2.5], thaw: [0.7, 1], text: 'Tap a gem and break it within {seconds} s for x{breakBonus} break bonus. Taps thaw Glacier Core.' },
+];
 
 export const GEMS = [
   { name: 'Verdigris Geode', hue: 168, trait: 'hollow' },

@@ -7,7 +7,7 @@ import { expectedGain, freshTaste, lookAt, nextUnlock, strengthAt, tasteOf, tide
 test('mastery follows the best level broken', () => {
   assert.deepEqual([0, 4, 5, 14, 15, 40].map(strengthAt), [1, 1, 2, 2, 3, 3]);
   assert.deepEqual([0, 5, 15, 19, 20, 40].map(lookAt), [0, 1, 2, 2, 3, 3]);
-  assert.deepEqual([0, 5, 15, 20].map(nextUnlock), [5, 15, 20, null]);
+  assert.deepEqual([0, 5, 15, 20].map(nextUnlock), [5, 10, 20, null]);
 });
 test('every gem has its own taste, with finished text', () => {
   assert.equal(new Set(GEMS.map((gem) => gem.trait)).size, 10);

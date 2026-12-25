@@ -273,7 +273,7 @@ function weakHit(state) {
   return tapDamage * comboBonus * crit * tapScale(state);
 }
 
-const burst = (state, from, id = null) => extra(state, 'burst', weakHit(state) * gemTrait(state).burst, { from, id });
+const burst = (state, from, id = null) => extra(state, 'burst', weakHit(state) * gemTrait(state)[from === 'moss' ? 'mossBurst' : 'petalBurst'], { from, id });
 
 /** A tap on moss wears it away. */
 function scrape(state, patch) {
@@ -338,7 +338,7 @@ function runTaste(state, dt) {
     taste.rush = Math.max(0, taste.rush - dt);
     taste.budget = Math.min(RUSH_BUDGET, taste.budget + trait.rate * dt);
   }
-  if (trait.soften) {
+  if (trait.every) {
     taste.mossTimer += dt;
     while (taste.moss.length < trait.most && taste.mossTimer >= trait.every) {
       taste.mossTimer -= trait.every;

@@ -1,5 +1,5 @@
 // What each gem's taste is worth, and how mastery changes it. No browser code.
-import { GEMS, MASTERY, TRAITS } from './config.js';
+import { COATINGS, GEMS, MASTERY, TRAITS } from './config.js';
 
 const reached = (steps, best) => steps.filter((step) => best >= step).length;
 
@@ -8,21 +8,46 @@ export const strengthAt = (best) => 1 + reached(MASTERY.stronger, best);
 /** Which look a gem has, 0 to 3. */
 export const lookAt = (best) => reached(MASTERY.looks, best);
 /** The next level that improves a gem, or null once it is mastered. */
-export const nextUnlock = (best) => MASTERY.looks.find((step) => best < step) ?? null;
+export const nextUnlock = (best) => MASTERY.steps.find((step) => best < step) ?? null;
+/** How good a gem's coating is, 1 or 2, or 0 before it has one. */
+export const coatStrengthAt = (best) => reached(MASTERY.coat, best);
 
 const known = new Map();
-/** A gem's taste at one strength, with its text filled in. Null if it has none. */
+/** Each set of rules is made once, as they are read every frame. */
+function once(key, make) {
+  if (!known.has(key)) known.set(key, Object.freeze(make()));
+  return known.get(key);
+}
+
+/** One strength's values from a table that lists them all, with the text filled in. */
+function atStrength(table, strength) {
+  const rules = {};
+  for (const [name, value] of Object.entries(table)) rules[name] = Array.isArray(value) ? value[strength - 1] : value;
+  rules.text = rules.text.replace(/\{(\w+)\}/g, (_, name) => rules[name]);
+  return rules;
+}
+
+/** A gem's taste at one strength. Null if it has none. */
 export function tasteOf(gem, strength = 1) {
   const id = GEMS[gem].trait;
-  if (!id) return null;
-  const key = `${id} ${strength}`;
-  if (!known.has(key)) {
-    const taste = { id };
-    for (const [name, value] of Object.entries(TRAITS[id])) taste[name] = Array.isArray(value) ? value[strength - 1] : value;
-    taste.text = taste.text.replace(/\{(\w+)\}/g, (_, name) => taste[name]);
-    known.set(key, Object.freeze(taste));
-  }
-  return known.get(key);
+  return id ? once(`taste ${id} ${strength}`, () => ({ id, ...atStrength(TRAITS[id], strength) })) : null;
+}
+
+/** What a gem's coating does on other gems, at strength 1 or 2. */
+export const coatingOf = (gem, strength = 1) => once(`coating ${gem} ${strength}`, () => atStrength(COATINGS[gem], strength));
+
+const PLAIN = Object.freeze({});
+/** A gem's taste together with the coating from gem `coat`. The name and text stay the gem's own. */
+export function rulesOf(gem, strength, coat = null, coatStrength = 1) {
+  const own = tasteOf(gem, strength) ?? PLAIN;
+  if (coat === null || coat === gem) return own;
+  return once(`rules ${gem} ${own.id} ${strength} ${coat} ${coatStrength}`, () => {
+    const { name, text, thaw, drone = 1, ...extra } = coatingOf(coat, coatStrength);
+    const mixed = { ...own, ...extra };
+    if (drone !== 1) mixed.drone = (own.drone ?? 1) * drone;
+    if (thaw && own.tap < 1) mixed.tap = Math.max(own.tap, thaw);
+    return mixed;
+  });
 }
 
 /** What the player has built up on this gem. It is not saved. */
@@ -59,11 +84,11 @@ export function expectedGain(taste, { taps, weakShare, crit, comboShare }) {
   if (taste.hole) gain *= 1 + share * 0.75 * taste.near * (taste.hole - 1); // no hole before the first fracture
   if (taste.stick) gain *= 1 + share * (taste.stick.reduce((a, b) => a + b, 0) / taste.stick.length - 1);
   if (taste.rust) gain *= 1 + (taste.rust * comboShare * crit) / base;
-  if (taste.soften) { // about one patch at a time
+  if (taste.every) { // about one patch at a time
     const spare = Math.max(0, 1 - taste.clear / taste.every / taps);
-    gain *= (1 - taste.soften) * (spare + (taste.burst * crit) / taste.every / base);
+    gain *= (1 - taste.soften) * (spare + (taste.mossBurst * crit) / taste.every / base);
   }
-  if (taste.petals) gain *= 1 + (0.8 * share * taste.burst) / taste.petals; // some petals fade first
+  if (taste.petals) gain *= 1 + (0.8 * share * taste.petalBurst) / taste.petals; // some petals fade first
   if (taste.echo) gain *= 1 + share * taste.echo;
   if (taste.winds && weak > 0) {
     const fill = taste.winds / weak;
