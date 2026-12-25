@@ -81,12 +81,12 @@ export const COATINGS = [
   { name: 'Sapphire', cycle: 8, low: 1, high: [1.45, 1.65], text: 'A tide lifts your taps, up to x{high}.' },
   { name: 'Garnet', rust: [0.5, 0.7], text: 'While your combo lives, rust eats the gem.' },
   { name: 'Peridot', every: 4, most: 3, soften: 0, clear: 2, mossBurst: [2, 2.5], text: 'Harmless moss grows. Tap it away for a burst.' },
-  { name: 'Rose', petals: 5, petalBurst: [1.5, 2], text: 'Weak points open as flowers. Hit all five petals for a burst.' },
+  { name: 'Rose', petals: 5, petalBurst: [1.8, 2.3], text: 'Weak points open as flowers. Hit all five petals for a burst.' },
   { name: 'Glacier', drone: [1.4, 1.6], text: 'Drones beside you deal x{drone}.' },
   { name: 'Brass', echo: [0.25, 0.4], text: 'Weak points strike twice, the second time weaker.' },
-  { name: 'Violet', winds: 20, rush: [2.5, 3], trueHit: 1.5, rate: 6, text: '{winds} weak points wind a charge. Then every tap hits like one for {rush} s.' },
+  { name: 'Violet', winds: 20, rush: [2.5, 3], trueHit: 1.5, rate: 5, text: '{winds} weak points wind a charge. Then every tap hits like one for {rush} s.' },
   // `thaw` raises a gem's own tap damage to at least this.
-  { name: 'Ember', seconds: 15, breakBonus: [2, 2.5], thaw: [0.7, 1], text: 'Tap a gem and break it within {seconds} s for x{breakBonus} break bonus. Taps thaw Glacier Core.' },
+  { name: 'Ember', seconds: 15, breakBonus: [2, 2.5], thaw: [0.6, 1], text: 'Tap a gem and break it within {seconds} s for x{breakBonus} break bonus. Taps thaw Glacier Core.' },
 ];
 
 export const GEMS = [

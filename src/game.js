@@ -229,10 +229,12 @@ function strike(state, kind, { point = null, hole = false, rushed = false, moss 
   const weak = kind !== 'normal';
   if (weak) addCombo(state, 1);
   const stats = derive(state);
-  const inside = hole && trait.hole > 1;
+  // A flower with a petal in a hole counts as inside it from then on.
+  const inside = trait.hole > 1 && (hole || (point !== null && taste.inHole));
   let aim = inside ? trait.hole : 1;
   let held = false;
   let step = null; // how far this hit takes the player towards something
+  let petals = 0; // how many are done, if this hit finished one
   if (point !== null && trait.stick) {
     const hits = taste.stick[point] ?? 0;
     step = { kind: 'stick', count: hits + 1 };
@@ -245,24 +247,34 @@ function strike(state, kind, { point = null, hole = false, rushed = false, moss 
     taste.inHole ||= inside;
     if (!held) { // a sticky petal takes several hits
       taste.petals[point] = true;
-      step = { kind: 'petal', count: taste.petals.filter(Boolean).length };
+      petals = taste.petals.filter(Boolean).length;
+      step ??= { kind: 'petal', count: petals };
     }
   }
-  if (weak && trait.winds && taste.rush <= 0) step = { kind: 'wind', count: taste.wind + 1 };
+  const winding = weak && trait.winds && taste.rush <= 0;
+  if (winding) step ??= { kind: 'wind', count: taste.wind + 1 };
   const scale = tapScale(state);
   const damage = stats.tapDamage * stats.comboBonus * (weak ? stats.crit : 1) * aim * scale;
   const { shards, events } = dealDamage(state, damage, stats);
   const type = kind === 'lightning' ? 'lightning' : 'tap';
   const result = [{ type, weak, damage, scale, shards, combo: state.combo, point, held, rushed, hole: inside, moss, step }, ...events];
   if (!weak) return result;
-  if (step?.kind === 'wind') result.push(...wind(taste, trait));
+  if (winding) result.push(...wind(taste, trait));
   if (trait.echo) result.push(...extra(state, 'echo', damage * trait.echo));
-  if (step?.kind === 'petal' && step.count >= trait.petals) {
-    const into = taste.inHole ? trait.hole : 1; // the burst goes into the hole
-    Object.assign(taste, { petals: [], inHole: false });
-    result.push(...extra(state, 'burst', weakHit(state) * trait.petalBurst * into, { from: 'petals', id: null }));
-  }
+  if (petals > 0) result.push(...bloom(state, point, petals >= trait.petals));
   return result;
+}
+
+/**
+ * A petal is done. The last one sets off the flower's burst. Sticky petals take
+ * several hits, so each gives its share at once, or quick gems would never see one.
+ */
+function bloom(state, petal, done) {
+  const { petals, petalBurst, stick, hole } = rules(state), { taste } = state;
+  const strength = petalBurst * (taste.inHole ? hole : 1);
+  if (done) Object.assign(taste, { petals: [], inHole: false });
+  if (stick) return extra(state, 'burst', (weakHit(state) * strength * stick.length) / petals, { from: 'petal', id: petal, done });
+  return done ? extra(state, 'burst', weakHit(state) * strength, { from: 'petals', id: null }) : [];
 }
 
 function wind(taste, { winds, rush }) {

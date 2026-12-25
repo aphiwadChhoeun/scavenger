@@ -26,7 +26,7 @@ test('Glacier multiplies what a gem does to drones', () => {
   assert.equal(rulesOf(0, 1, 6, 2).drone, 1.6);
 });
 test('Ember thaws taps on Glacier Core only', () => {
-  assert.equal(rulesOf(6, 1, 9, 1).tap, 0.7);
+  assert.equal(rulesOf(6, 1, 9, 1).tap, 0.6);
   assert.equal(rulesOf(6, 1, 9, 2).tap, 1);
   assert.equal(rulesOf(0, 1, 9, 2).tap, undefined);
 });
@@ -271,4 +271,28 @@ test('sticky hits on petals do not pass to ordinary weak points', () => {
   g.tap(s, { weak: true, point: 0 });
   g.coat(s, 0);
   assert.deepEqual(s.taste.stick, [0, 0, 0, 0, 0]);
+});
+test('a flower still bursts while a Violet coating winds', () => {
+  const s = coated(5, 8);
+  const events = [0, 1, 2, 3, 4].flatMap((point) => g.tap(s, { weak: true, point }));
+  assert.equal(events.filter(({ type }) => type === 'burst').length, 1);
+  assert.equal(s.taste.wind, 5);
+});
+test('each sticky petal bursts by itself, for as much in all as the flower gave', () => {
+  const s = coated(5, 1);
+  const hit = (point) => [1, 2, 3].flatMap(() => g.tap(s, { weak: true, point }));
+  const bursts = [0, 1, 2, 3, 4].map((point) => hit(point).filter(({ type }) => type === 'burst'));
+  assert.deepEqual(bursts.map((found) => found.map(({ from, id, done }) => ({ from, id, done }))),
+    [0, 1, 2, 3, 4].map((id) => [{ from: 'petal', id, done: id === 4 }]));
+  assert.deepEqual(s.taste.petals, []);
+  const { tapDamage, comboBonus, crit } = g.derive(s);
+  assert.ok(Math.abs(bursts[4][0].damage / (tapDamage * comboBonus * crit) - (1.5 * 3) / 5) < 1e-9);
+});
+test("a petal in a hole gives the rest of its flower the hole's bonus", () => {
+  const s = coated(0, 5), plain = coated(0, 5);
+  g.tap(s, { weak: true, point: 0, hole: true });
+  g.tap(plain, { weak: true, point: 0 });
+  const ratio = g.tap(s, { weak: true, point: 1 })[0].damage / g.tap(plain, { weak: true, point: 1 })[0].damage;
+  assert.ok(Math.abs(ratio - 1.5) < 1e-9);
+  assert.ok(Math.abs(g.tap(s)[0].damage - g.tap(plain)[0].damage) < 1e-9); // an ordinary tap gains nothing
 });
