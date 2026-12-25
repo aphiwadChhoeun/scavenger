@@ -48,16 +48,25 @@ export function holePoint(solids, holes, from, others, random) {
   return null;
 }
 
-/** Five petals in a ring, somewhere the whole ring fits. */
-export function flowerSpots(solids, random) {
-  for (let tries = 0; tries < 120; tries++) {
-    const spread = tries < 60 ? 0.35 : 0.15; // near the middle if it is hard to place
-    const cx = (random() - 0.5) * 2 * spread, cy = (random() - 0.5) * 2 * spread, turn = random() * TAU;
+/** Five petals in a ring, somewhere the whole ring fits. The first is in a hole if there is one. */
+export function flowerSpots(solids, random, holes = []) {
+  const ring = (cx, cy, turn) => {
     const petals = Array.from({ length: 5 }, (_, i) => {
       const angle = turn + (i * TAU) / 5;
       return spotAt(solids, cx + Math.cos(angle) * PETAL_GAP, cy + Math.sin(angle) * PETAL_GAP);
     });
-    if (petals.every(Boolean)) return petals;
+    return petals.every(Boolean) ? petals : null;
+  };
+  for (let tries = 0; holes.length && tries < 120; tries++) {
+    const { point: [x, y] } = holes[Math.floor(random() * holes.length)];
+    const turn = random() * TAU, off = random() * TAU, far = random() * 0.14;
+    const petals = ring(x + Math.cos(off) * far - Math.cos(turn) * PETAL_GAP, y + Math.sin(off) * far - Math.sin(turn) * PETAL_GAP, turn);
+    if (petals) return petals;
+  }
+  for (let tries = 0; tries < 120; tries++) {
+    const spread = tries < 60 ? 0.35 : 0.15; // near the middle if it is hard to place
+    const petals = ring((random() - 0.5) * 2 * spread, (random() - 0.5) * 2 * spread, random() * TAU);
+    if (petals) return petals;
   }
   return Array.from({ length: 5 }, (_, i) => inward(solids, Math.cos((i * TAU) / 5) * PETAL_GAP, Math.sin((i * TAU) / 5) * PETAL_GAP));
 }

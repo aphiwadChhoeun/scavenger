@@ -7,7 +7,7 @@
 // plane maps straight to the screen.
 import * as THREE from '../vendor/three/three.module.js';
 import { FRACTURES, GEMS, HUNT, RELICS, RELIC_RULES } from './config.js';
-import { derive, dronesAt, gemTrait, maxHp } from './game.js';
+import { derive, dronesAt, maxHp, rules } from './game.js';
 import { MOSS_GAP, flowerSpots, holePoint, holeSpots, mossSpot } from './targets.js';
 import { lookAt, tasteOf, tideAt } from './tastes.js';
 import { createLooks } from './looks.js';
@@ -104,6 +104,9 @@ function createGlow(hue) {
   return image;
 }
 
+/** The colour of the gem a taste belongs to, wherever it is drawn. */
+const tasteHue = (trait) => GEMS.find((gem) => gem.trait === trait).hue;
+
 export function createScene(canvas, overlay) {
   const ctx = overlay.getContext('2d');
   const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -182,7 +185,7 @@ export function createScene(canvas, overlay) {
   let sinceDraw = 0;
   let intro = 0; // seconds of "gem arrives" animation left
   let weaks = []; // a weak point on a flower also has the number of its `petal`
-  let trait = {}, taste = null; // the gem's rules, and what the player has built up on it
+  let trait = {}, taste = null; // the gem's rules with any coating, and what the player has built up on it
   let wanted = 1; // weak points to show at once
   let stage = 0, dressed = false; // the look being worn, and whether it is up to date
   let rusted = 0; // how much rust shows; eases towards the combo
@@ -296,7 +299,7 @@ export function createScene(canvas, overlay) {
     holder.add(...gemMeshes);
     drawCracks();
     looks.setLevel(gem.levels[level]);
-    holes = trait.hole ? holeSpots(gem, level) : [];
+    openHoles();
     // Move anything whose surface has just gone.
     const gone = ({ point: [x, y, z] }) => {
       const under = frontHit(gem.levels[level], x, y);
@@ -306,6 +309,8 @@ export function createScene(canvas, overlay) {
     else if (!flower) weaks.forEach((weak, i) => { if (gone(weak)) moveWeakPoint(i); });
     for (const [id, spot] of mossSpots) if (gone(spot)) mossSpots.delete(id); // `match` finds it a new place
   }
+
+  function openHoles() { holes = trait.hole ? holeSpots(gem, level) : []; }
 
   const moveWeakPoint = (i) => { weaks[i] = newWeakPoint(weaks[i]); };
 
@@ -318,8 +323,10 @@ export function createScene(canvas, overlay) {
 
   /** The petals open somewhere else. Which ones have been hit is up to the rules. */
   function newFlower() {
-    flower = flowerSpots(gem.levels[level], Math.random);
+    flower = flowerSpots(gem.levels[level], Math.random, holes);
     weaks = [];
+    // Moss under a petal could not be tapped. `match` finds it a new place.
+    for (const [id, spot] of mossSpots) if (flower.some((petal) => near(petal, spot) < MOSS_GAP)) mossSpots.delete(id);
     lightPetals();
   }
 
@@ -500,9 +507,10 @@ export function createScene(canvas, overlay) {
         tilt.vx += ((y - cy) / R) * push;
         tilt.vy += ((x - cx) / R) * push;
         if (at) crackAt(x, y, state);
-        if (event.point !== null && !flower) {
-          if (event.held) weaks[event.point].age = 0.18; // it stays, with its time renewed
-          else moveWeakPoint(event.point);
+        if (event.point !== null) {
+          const weak = flower ? weaks.find(({ petal }) => petal === event.point) : weaks[event.point];
+          if (event.held && weak) weak.age = 0.18; // it stays, with its time renewed
+          else if (!flower) moveWeakPoint(event.point);
         }
         if (event.weak) {
           relics.kick('twin');
@@ -546,19 +554,20 @@ export function createScene(canvas, overlay) {
         break;
       }
       case 'burst': {
-        const spots = event.from === 'moss' ? [mossSpots.get(event.id)].filter(Boolean) : flower ?? [];
+        const spots = (event.from === 'moss' ? [mossSpots.get(event.id)] : event.from === 'petal' ? [flower?.[event.id]] : flower ?? []).filter(Boolean);
+        const big = event.from !== 'petal';
         const from = { x: cx, y: cy };
         if (spots.length) {
           const seen = spots.map(weakOnScreen);
           for (const axis of ['x', 'y']) from[axis] = seen.reduce((sum, p) => sum + p[axis], 0) / seen.length;
         }
-        ring(from.x, from.y, R * 0.8, 0.5);
+        ring(from.x, from.y, R * (big ? 0.8 : 0.5), 0.5);
         strike('burst', from.x, from.y, { dull: resisted && !trait.soften });
-        throwShards(from.x, from.y, 14, 3);
-        label(from.x, from.y - 34, formatNumber(event.damage), 34, hsl(hue, 85, 84), 1);
+        throwShards(from.x, from.y, big ? 14 : 8, 3);
+        label(from.x, from.y - 34, formatNumber(event.damage), big ? 34 : 27, hsl(tasteHue(event.from === 'moss' ? 'overgrown' : 'blooming'), 85, 84), 1);
         shake = Math.max(shake, 0.4);
         flare = 1;
-        if (event.from === 'petals') newFlower();
+        if (event.from === 'petals' || event.done) newFlower();
         break;
       }
       case 'echo':
@@ -677,9 +686,10 @@ export function createScene(canvas, overlay) {
     quality.refresh();
   }
 
-  /** Catch up with the gem, its taste and the relics. */
+  /** Catch up with the gem, its taste, the coating and the relics. */
   function match(state) {
-    trait = gemTrait(state);
+    const before = trait;
+    trait = rules(state);
     taste = state.taste;
     wanted = derive(state).weakPoints; // Twin Fault adds one
     if (state.gem !== gemShown) {
@@ -690,6 +700,9 @@ export function createScene(canvas, overlay) {
       dressed = false;
       intro = 0.45;
       tilt.x = tilt.y = tilt.vx = tilt.vy = 0;
+    } else if (trait !== before) { // a coating went on or wore off, or mastery grew
+      if (Boolean(before.hole) !== Boolean(trait.hole)) openHoles();
+      if (flower && !trait.petals) { flower = null; weaks = []; }
     }
     // A new look waits for the next copy, but erased progress shows at once.
     const next = lookAt(state.gems[state.gem].best);
@@ -704,7 +717,7 @@ export function createScene(canvas, overlay) {
     else if (trait.petals || weaks.length !== wanted) resetWeakPoints();
     // Patches can grow while the gem is out of sight, so follow the state, not events.
     for (const { id } of taste.moss) {
-      if (!mossSpots.has(id)) mossSpots.set(id, { ...mossSpot(gem.levels[level], [...weaks, ...mossSpots.values()], Math.random), since: time, shape: rand(0, TAU) });
+      if (!mossSpots.has(id)) mossSpots.set(id, { ...mossSpot(gem.levels[level], [...(flower ?? weaks), ...mossSpots.values()], Math.random), since: time, shape: rand(0, TAU) });
     }
   }
 
@@ -992,7 +1005,7 @@ export function createScene(canvas, overlay) {
     tracePath(ctx, edge, true);
     ctx.fillStyle = deep;
     ctx.fill();
-    ctx.strokeStyle = hsl(hue, 85, 82, 0.6);
+    ctx.strokeStyle = hsl(tasteHue('hollow'), 85, 82, 0.6);
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.restore();
@@ -1002,7 +1015,7 @@ export function createScene(canvas, overlay) {
   function drawFlower() {
     const spots = flower.map(weakOnScreen);
     const mid = { x: spots.reduce((sum, p) => sum + p.x, 0) / 5, y: spots.reduce((sum, p) => sum + p.y, 0) / 5 };
-    const r = weakRadius();
+    const r = weakRadius(), petalHue = tasteHue('blooming');
     spots.forEach((p, petal) => {
       if (weaks.some((weak) => weak.petal === petal)) return;
       const hit = taste.petals[petal];
@@ -1013,9 +1026,9 @@ export function createScene(canvas, overlay) {
       ctx.moveTo(-r, 0);
       ctx.quadraticCurveTo(-r * 0.1, -r * 0.95, r * 0.85, 0);
       ctx.quadraticCurveTo(-r * 0.1, r * 0.95, -r, 0);
-      ctx.fillStyle = hit ? hsl(hue, 90, 80, 0.75) : 'rgba(20, 6, 14, 0.35)';
+      ctx.fillStyle = hit ? hsl(petalHue, 90, 80, 0.75) : 'rgba(20, 6, 14, 0.35)';
       ctx.fill();
-      ctx.strokeStyle = hsl(hue, 90, 88, hit ? 0.95 : 0.55);
+      ctx.strokeStyle = hsl(petalHue, 90, 88, hit ? 0.95 : 0.55);
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
@@ -1057,7 +1070,7 @@ export function createScene(canvas, overlay) {
   function drawWinding() {
     const rushing = taste.rush > 0;
     const share = rushing ? taste.rush / trait.rush : taste.wind / trait.winds;
-    const r = R * 1.12, start = -Math.PI / 2;
+    const r = R * 1.12, start = -Math.PI / 2, ringHue = tasteHue('wound');
     ctx.save();
     ctx.translate(cx, cy);
     ctx.beginPath();
@@ -1067,14 +1080,14 @@ export function createScene(canvas, overlay) {
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(0, 0, r, start, start + TAU * share);
-    ctx.strokeStyle = hsl(hue, 90, rushing ? 86 : 72, rushing ? 1 : 0.85);
+    ctx.strokeStyle = hsl(ringHue, 90, rushing ? 86 : 72, rushing ? 1 : 0.85);
     ctx.lineWidth = 5;
     ctx.stroke();
     // Teeth: one for each weak point needed.
     if (rushing && !calmQuery.matches) ctx.rotate(time * 5);
     for (let i = 0; i < trait.winds; i++) {
       ctx.rotate(TAU / trait.winds);
-      ctx.fillStyle = hsl(hue, 80, 80, rushing ? 0.95 : 0.4);
+      ctx.fillStyle = hsl(ringHue, 80, 80, rushing ? 0.95 : 0.4);
       ctx.fillRect(-1.5, -r - (rushing ? 11 : 7), 3, rushing ? 8 : 5);
     }
     ctx.restore();
@@ -1084,7 +1097,7 @@ export function createScene(canvas, overlay) {
   function drawMarks(weak, index) {
     const { x, y } = weakOnScreen(weak);
     const r = weakRadius();
-    const left = trait.stick.length - taste.stick[index];
+    const left = trait.stick.length - taste.stick[weak.petal ?? index];
     trait.stick.forEach((_, i) => {
       ctx.beginPath();
       ctx.arc(x + (i - 1) * r * 0.5, y + r * 1.45, r * 0.16, 0, TAU);

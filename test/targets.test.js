@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GEMS } from '../src/config.js';
 import { buildGem, frontHit, seededRandom } from '../src/gems.js';
+import { FLOWER_IN_HOLE } from '../src/tastes.js';
 import { flowerSpots, growthSpots, holePoint, holeSpots, mossSpot } from '../src/targets.js';
 
 const gems = GEMS.map((_, i) => buildGem(i + 1));
@@ -78,4 +79,21 @@ test('a weak point can follow another in the same hole, far enough away to need 
 test('two weak points do not crowd into one hole', () => {
   const holes = holeSpots(gems[0], 1);
   assert.equal(holePoint(gems[0].levels[1], holes, null, [holes[0]], seededRandom(1)), null);
+});
+test('the first petal of most flowers is in a hole when there is one', () => {
+  gems.forEach((gem, i) => {
+    for (let level = 1; level <= 3; level++) {
+      const holes = holeSpots(gem, level), random = seededRandom(level);
+      let inside = 0;
+      for (let n = 0; n < 40; n++) {
+        const petals = flowerSpots(gem.levels[level], random, holes);
+        petals.forEach((petal, a) => {
+          onSurface(gem.levels[level], petal);
+          petals.slice(a + 1).forEach((other) => assert.ok(gap(petal, other) >= 0.3));
+        });
+        if (holes.some((hole) => gap(hole, petals[0]) <= 0.15)) inside += 1;
+      }
+      assert.ok(inside / 40 >= FLOWER_IN_HOLE, `${GEMS[i].name} ${level}: ${inside} of 40`);
+    }
+  });
 });
