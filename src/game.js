@@ -418,6 +418,7 @@ function setCoat(state, next) {
   if (!trait.every) Object.assign(taste, { moss: [], mossTimer: 0 });
   if (trait.petals !== petals) Object.assign(taste, NO_HITS()); // sticky hits belonged to petals, or will
   if (!trait.stick) taste.stick = NO_HITS().stick;
+  if (!trait.hole) taste.inHole = false; // or the flower would pay a bonus that no longer exists
   if (!trait.winds) Object.assign(taste, { wind: 0, rush: 0, budget: 0 });
   if (!trait.rust) taste.rustTimer = 0;
   if (!trait.cycle) taste.tide = 0;

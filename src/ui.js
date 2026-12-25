@@ -64,6 +64,8 @@ export function createUi(actions) {
   const coatRows = COATINGS.map((coating, i) => {
     const left = el('span'), rule = el('p'), held = el('p', { className: 'held' }), advice = el('p', { hidden: true });
     const button = el('button', { className: 'buy', type: 'button', onclick: () => pressCoat(i) });
+    // A held Enter would answer the question below by itself, then keep buying.
+    button.addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault(); });
     const row = tint(el('div', { className: 'row coating' }, el('div', {}, el('h3', {}, coating.name, left), rule, held, advice), button), i);
     $('coatings').append(row);
     return { gem: i, row, left, rule, held, advice, button };

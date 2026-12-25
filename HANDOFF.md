@@ -74,7 +74,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 - **New relic:** add it to `RELICS` with two `gems` and a `price` in crystals of each, put its numbers in `RELIC_RULES`, then check for it with `has()` in `game.js`. It also needs a model in `relics.js` and an icon in `ICONS` in `ui.js`. Its card and save field appear automatically. More than two weak points also needs `MAX_WEAK` raised in `crystal.js`.
 - **New drone look:** add it to `LOOKS` and add its model to `createModels()`. The tests check its size and that its outline differs from the others.
 - **New taste:** add it to `TRAITS` and name it on a gem in `GEMS`. `tap`, `drone`, or `seconds` with `breakBonus` work without other changes, and so does its label. Anything new also needs `expectedGain()`, the player in `simulate.js` and the taste tests in `balance.test.js`.
-- **Change or add a coating:** `COATINGS` in `config.js`, one for each gem in the same order. A list holds the first and improved values. The fields are the same ones tastes use, so `rulesOf()` decides how each combines with a gem's own. Then run `test/coatbalance.test.js`: no coating may slow any gem down, or be best everywhere.
+- **Change or add a coating:** `COATINGS` in `config.js`, one for each gem in the same order. A list holds the first and improved values. The fields are the same ones tastes use, so `rulesOf()` decides how each combines with a gem's own. Then run `test/coatbalance.test.js`: no coating may slow any gem down, or be best everywhere. It tests first coatings without relics.
 - **Another object:** change its drawing in `objects.js`, in the same order as `GEMS`. Then check that someone who has not been told can name it.
 - **See a find now:** open `?debug`, run `scavenger.state.sinceFind = 1e4`, then change to a gem whose find is missing.
 - **New event:** return it from `game.js`, then handle it in `play()` in `scene.js` and `audio.js`.
@@ -92,7 +92,7 @@ Add `?debug` to the URL to get `window.scavenger`. For example, `scavenger.state
 
 ## What has been checked
 
-- 213 tests pass: 35 for the core rules, 35 for coatings, 33 for tastes and mastery, 23 for rare finds, 15 for relics, 13 for the three first traits, 9 for where targets go, 9 for the balance targets, 6 for the balance of coatings, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 5 for how drones move, 3 for their models and 2 for the objects.
+- 215 tests pass: 35 for the core rules, 37 for coatings, 33 for tastes and mastery, 23 for rare finds, 15 for relics, 13 for the three first traits, 9 for where targets go, 9 for the balance targets, 6 for the balance of coatings, 7 for the gem models and cracks, 7 for the timing of conversions, 6 for opening saves, 5 for the cave's light, 5 for how drones move, 3 for their models and 2 for the objects.
 - Balance, by simulation only: the targets in the gem levels spec, for a mixed player and four others.
 
 Gem levels and materials, in the desktop app's built-in browser with no console errors:

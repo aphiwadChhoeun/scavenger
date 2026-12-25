@@ -116,7 +116,7 @@ The tide and moss affect taps, lightning, rust and bursts, never drones. Rust an
 - The price is about 1 minute of the player's income from the source gem at its best level, so it rises as the player grows.
 - When two tastes meet: an amber-coated flower bursts a little at each petal, and a flower on a holed gem opens its first petal in a hole, which gives the rest of the flower the hole's bonus.
 
-**Known weakness:** Ember on Glacier Core gives about 1.9 times the income, more than any other pair, because it undoes that gem's drawback.
+**Known weakness:** Ember on Glacier Core gives about 1.9 times the income, more than any other pair, because it undoes that gem's drawback. Rose on Verdigris Geode can slow down a fast tapper, by about 3% in long runs and up to 9% with Storm Chisel.
 
 ## 6. Materials (Built)
 

@@ -296,3 +296,47 @@ test("a petal in a hole gives the rest of its flower the hole's bonus", () => {
   assert.ok(Math.abs(ratio - 1.5) < 1e-9);
   assert.ok(Math.abs(g.tap(s)[0].damage - g.tap(plain)[0].damage) < 1e-9); // an ordinary tap gains nothing
 });
+
+/** Hit everything a coating or a taste can build up, in holes too. */
+function buildUp(s, petal) {
+  g.tap(s, { weak: true, point: petal, hole: true });
+  g.tap(s, { moss: s.taste.moss[0]?.id });
+  g.tick(s, 0.1, () => 0.5);
+}
+const finite = (s, name) => {
+  for (const [what, n] of [['health', s.hp], ['shards', s.gems[s.gem].shard], ['combo', s.combo]]) assert.ok(Number.isFinite(n), `${name}: ${what} is ${n}`);
+};
+test('losing or replacing any coating midway on any gem keeps every number real', () => {
+  GEMS.forEach((_, gem) => COATINGS.forEach((_, from) => {
+    if (from === gem) return;
+    for (const to of [null, ...COATINGS.keys()]) {
+      if (to === from || to === gem) continue;
+      const s = coated(gem, from), name = `${GEMS[gem].name}, ${COATINGS[from].name} to ${COATINGS[to]?.name ?? 'none'}`;
+      buildUp(s, 0);
+      buildUp(s, 1);
+      if (to === null) {
+        s.coat.seconds = 0.05;
+        g.tick(s, 0.1, () => 0.5);
+        assert.equal(s.coat, null, name);
+      } else {
+        s.gems[to].best = 10;
+        s.gems[to].crystal = 1e300;
+        assert.equal(g.coat(s, to), true, name);
+      }
+      for (let i = 0; i < 20; i++) buildUp(s, i % 5);
+      finite(s, name);
+    }
+  }));
+});
+test('a petal hit in a hole counts for nothing once the hole is gone', () => {
+  const burst = (coat) => {
+    const s = coated(5, 0);
+    g.tap(s, { weak: true, point: 0, hole: Boolean(coat) });
+    s.coat.seconds = 0.05;
+    g.tick(s, 0.1, () => 0.5);
+    let events = [];
+    for (const point of [1, 2, 3, 4]) events = g.tap(s, { weak: true, point });
+    return events.find((e) => e.type === 'burst').damage;
+  };
+  assert.equal(burst(true), burst(false));
+});
