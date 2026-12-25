@@ -64,9 +64,9 @@ test('with Twin Fault each sticky point counts its own hits', () => {
   const s = at(1);
   g.tap(s, { weak: true, point: 0 });
   g.tap(s, { weak: true, point: 1 });
-  assert.deepEqual(s.taste.stick, [1, 1]);
+  assert.deepEqual(s.taste.stick, [1, 1, 0, 0, 0]);
   g.lapse(s, 0);
-  assert.deepEqual(s.taste.stick, [0, 1]);
+  assert.deepEqual(s.taste.stick, [0, 1, 0, 0, 0]);
 });
 test('five petals burst, in any order, and a faded one starts again', () => {
   const s = at(5);
@@ -125,7 +125,7 @@ test('lightning winds the engine and is repeated, but moves no petal or sticky p
   };
   assert.equal(strike(8).s.taste.wind, 1);
   assert.equal(strike(7, 5).events.filter((e) => e.type === 'echo').length, 1);
-  assert.deepEqual(strike(1).s.taste.stick, [0, 0]);
+  assert.deepEqual(strike(1).s.taste.stick, [0, 0, 0, 0, 0]);
   assert.deepEqual(strike(5).s.taste.petals, []);
 });
 test('a burst that breaks a hiding gem gives one break and one find', () => {
@@ -142,7 +142,7 @@ test('a late lapse does not disturb the next gem', () => {
   g.goToGem(s, 1);
   g.tap(s, { weak: true });
   g.lapse(s, 4);
-  assert.deepEqual(s.taste.stick, [1, 0]);
+  assert.deepEqual(s.taste.stick, [1, 0, 0, 0, 0]);
 });
 test('winding carries over between copies, but not to another gem', () => {
   const s = at(8);

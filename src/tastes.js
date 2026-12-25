@@ -56,8 +56,9 @@ export const freshTaste = () => ({
   wind: 0, // weak points hit towards winding the engine
   rush: 0, // seconds left of every tap being a weak point
   budget: 0, // taps that can still count during the rush
-  stick: [0, 0], // hits taken by each weak point that is staying put
-  petals: [], // which petals of the flower have been hit
+  stick: [0, 0, 0, 0, 0], // hits taken by each weak point, or petal, that is staying put
+  petals: [], // which petals of the flower are done
+  inHole: false, // whether one of them was in a hole
   moss: [], // patches as { id, hits }, oldest first
   mossTimer: 0,
   mossId: 0, // the last patch's
@@ -81,14 +82,17 @@ export function expectedGain(taste, { taps, weakShare, crit, comboShare }) {
   const base = taps - weak + weak * crit; // damage a second, in plain taps
   const share = (weak * crit) / base; // how much of it comes from weak points
   let gain = (taste.tap ?? 1) * tideAt(taste, taste.cycle / 4); // a quarter in is the average
-  if (taste.hole) gain *= 1 + share * 0.75 * taste.near * (taste.hole - 1); // no hole before the first fracture
+  const holes = taste.hole ? 0.75 * (taste.hole - 1) : 0; // no hole before the first fracture
+  gain *= 1 + share * holes * (taste.petals ? 1 / taste.petals : taste.near ?? 0); // a flower has one petal in a hole
   if (taste.stick) gain *= 1 + share * (taste.stick.reduce((a, b) => a + b, 0) / taste.stick.length - 1);
   if (taste.rust) gain *= 1 + (taste.rust * comboShare * crit) / base;
   if (taste.every) { // about one patch at a time
     const spare = Math.max(0, 1 - taste.clear / taste.every / taps);
     gain *= (1 - taste.soften) * (spare + (taste.mossBurst * crit) / taste.every / base);
   }
-  if (taste.petals) gain *= 1 + (0.8 * share * taste.petalBurst) / taste.petals; // some petals fade first
+  if (taste.petals) { // some petals fade first
+    gain *= 1 + (0.8 * share * taste.petalBurst * (1 + holes)) / taste.petals / (taste.stick?.length ?? 1);
+  }
   if (taste.echo) gain *= 1 + share * taste.echo;
   if (taste.winds && weak > 0) {
     const fill = taste.winds / weak;

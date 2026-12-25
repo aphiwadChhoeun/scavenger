@@ -4,7 +4,7 @@ import {
   HEALTH, PAY_GROWTH, OPEN_LEVEL, CRYSTAL_COST, CRYSTAL_LEVEL, DRONE_DAMAGE, AWAY, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO,
   BASE_CRIT, OFFLINE, UPGRADES, GEMS, HUNT, MASTERY, RELICS, RELIC_RULES, RELIC_SLOTS,
 } from './config.js';
-import { expectedGain, freshTaste, strengthAt, tasteOf, tideAt } from './tastes.js';
+import { coatStrengthAt, expectedGain, freshTaste, rulesOf, strengthAt, tasteOf, tideAt } from './tastes.js';
 
 const SAVE_VERSION = 2;
 
@@ -19,6 +19,12 @@ export const maxHp = (state) => state.held ?? levelHp(state.gem, state.gems[stat
 const PLAIN = Object.freeze({});
 /** The rules of a gem's taste, as strong as the best level broken makes it. */
 export const gemTrait = (state, gem = state.gem) => tasteOf(gem, strengthAt(state.gems[gem].best)) ?? PLAIN;
+
+/** Everything that changes how a gem plays now: its own taste and the player's coating. */
+export function rules(state, gem = state.gem) {
+  const coatStrength = state.coat ? coatStrengthAt(state.gems[state.coat.gem].best) : 0;
+  return rulesOf(gem, strengthAt(state.gems[gem].best), coatStrength ? state.coat.gem : null, coatStrength);
+}
 
 export function newState(now = 0) {
   return {
@@ -46,6 +52,7 @@ export function newState(now = 0) {
     idle: HUNT.idleSeconds, // since the last tap; the hunt waits for the first one
     relics: Object.fromEntries(RELICS.map((r) => [r.id, false])), // owned
     equipped: [],
+    coat: null, // the coating in use, as { gem, seconds }: where it is from and how long it lasts
     taste: freshTaste(),
     toldMastery: true, // false for a save from before mastery, until its player is told
     taps: 0, // since the last Storm Chisel strike
@@ -101,7 +108,7 @@ export function strength(state, gem = state.gem) {
   const glass = has(state, 'glass'); // its combo rarely lasts
   const combo = glass ? 0 : Math.round(derive(state).comboMax / 2);
   const stats = derive({ ...state, combo });
-  const trait = gemTrait(state, gem);
+  const trait = rules(state, gem);
   const gain = expectedGain(trait, { taps: HUNT.tapsPerSecond, weakShare: HUNT.weakShare, crit: stats.crit, comboShare: glass ? 0 : 0.5 });
   const tap = stats.tapDamage * stats.comboBonus * gain;
   const perTap = (1 - HUNT.weakShare) + HUNT.weakShare * stats.crit
@@ -111,7 +118,7 @@ export function strength(state, gem = state.gem) {
 
 function dealDamage(state, damage, stats) {
   const fullHp = maxHp(state);
-  const trait = gemTrait(state);
+  const trait = rules(state);
   if (trait?.seconds && state.fuse === null) state.fuse = trait.seconds;
   const untouched = state.hp === fullHp;
   const dealt = Math.min(damage, state.hp);
@@ -127,7 +134,7 @@ function dealDamage(state, damage, stats) {
     if (state.hp > 0) events.push({ type: 'fracture', level: state.fracture, shards: bonus });
   }
   if (state.hp <= 0) {
-    const quick = state.fuse > 0 && state.tapped;
+    const quick = Boolean(trait.seconds) && state.fuse > 0 && state.tapped;
     const bonus = fullHp * BREAK_BONUS * stats.shardRate * stats.bonusRate * (quick ? trait.breakBonus : 1);
     shards += bonus;
     state.broken += 1;
@@ -207,7 +214,7 @@ export function tap(state, { weak = false, point = 0, hole = false, moss = null,
 
 /** What the gem makes of everything the player does to it. */
 function tapScale(state) {
-  const trait = gemTrait(state), { tide, moss } = state.taste;
+  const trait = rules(state), { tide, moss } = state.taste;
   return (trait.tap ?? 1) * tideAt(trait, tide) * (1 - (trait.soften ?? 0) * moss.length);
 }
 
@@ -216,7 +223,7 @@ function tapScale(state) {
  * the real weak point under the finger, if any.
  */
 function strike(state, kind, { point = null, hole = false, rushed = false, moss = null } = {}) {
-  const trait = gemTrait(state), { taste } = state;
+  const trait = rules(state), { taste } = state;
   const weak = kind !== 'normal';
   if (weak) addCombo(state, 1);
   const stats = derive(state);
@@ -233,8 +240,11 @@ function strike(state, kind, { point = null, hole = false, rushed = false, moss 
   }
   if (point !== null && taste.rush > 0) aim *= trait.trueHit ?? 1;
   if (point !== null && trait.petals) {
-    taste.petals[point] = true;
-    step = { kind: 'petal', count: taste.petals.filter(Boolean).length };
+    taste.inHole ||= inside;
+    if (!held) { // a sticky petal takes several hits
+      taste.petals[point] = true;
+      step = { kind: 'petal', count: taste.petals.filter(Boolean).length };
+    }
   }
   if (weak && trait.winds && taste.rush <= 0) step = { kind: 'wind', count: taste.wind + 1 };
   const scale = tapScale(state);
@@ -246,8 +256,9 @@ function strike(state, kind, { point = null, hole = false, rushed = false, moss 
   if (step?.kind === 'wind') result.push(...wind(taste, trait));
   if (trait.echo) result.push(...extra(state, 'echo', damage * trait.echo));
   if (step?.kind === 'petal' && step.count >= trait.petals) {
-    taste.petals = [];
-    result.push(...burst(state, 'petals'));
+    const into = taste.inHole ? trait.hole : 1; // the burst goes into the hole
+    Object.assign(taste, { petals: [], inHole: false });
+    result.push(...extra(state, 'burst', weakHit(state) * trait.petalBurst * into, { from: 'petals', id: null }));
   }
   return result;
 }
@@ -273,29 +284,30 @@ function weakHit(state) {
   return tapDamage * comboBonus * crit * tapScale(state);
 }
 
-const burst = (state, from, id = null) => extra(state, 'burst', weakHit(state) * gemTrait(state)[from === 'moss' ? 'mossBurst' : 'petalBurst'], { from, id });
 
 /** A tap on moss wears it away. */
 function scrape(state, patch) {
   patch.hits += 1;
-  if (patch.hits < gemTrait(state).clear) return [];
+  if (patch.hits < rules(state).clear) return [];
   state.taste.moss = state.taste.moss.filter((other) => other !== patch);
-  return burst(state, 'moss', patch.id);
+  return extra(state, 'burst', weakHit(state) * rules(state).mossBurst, { from: 'moss', id: patch.id });
 }
 
 /** A weak point faded before it was hit. */
 export function lapse(state, point) {
   const { taste } = state;
-  if (point in taste.stick) taste.stick[point] = 0;
-  taste.petals = [];
+  if (rules(state).petals) Object.assign(taste, NO_HITS());
+  else if (point in taste.stick) taste.stick[point] = 0;
 }
+
+const NO_HITS = () => ({ stick: [0, 0, 0, 0, 0], petals: [], inHole: false });
 
 const STEP = 0.1;
 
 /** Advance time by a small step (a frame, not hours: see collectOffline). */
 export function tick(state, dt, random = Math.random) {
   runHunt(state, dt);
-  const { cycle } = gemTrait(state);
+  const { cycle } = rules(state);
   const water = state.taste.tide;
   if (cycle) state.taste.tide = (water + dt) % cycle;
   const beside = dronesAt(state, state.gem);
@@ -322,7 +334,7 @@ export function tick(state, dt, random = Math.random) {
   state.droneTimer -= volleys;
   if (has(state, 'hive')) addCombo(state, volleys);
   const stats = derive(state);
-  const scale = gemTrait(state)?.drone ?? 1;
+  const scale = rules(state).drone ?? 1;
   const damage = stats.droneDamage * volleys * scale;
   const { shards, events } = dealDamage(state, damage, stats);
   return [...grown, { type: 'drone', damage, scale, shards }, ...events];
@@ -332,7 +344,7 @@ const RUST_STEP = 0.5; // rust deals its damage in lumps this many seconds apart
 
 /** What the gem's taste does by itself. */
 function runTaste(state, dt) {
-  const trait = gemTrait(state), { taste } = state;
+  const trait = rules(state), { taste } = state;
   const events = [];
   if (taste.rush > 0) {
     taste.rush = Math.max(0, taste.rush - dt);
@@ -412,7 +424,7 @@ function resetGem(state) {
   state.reveal = false;
   state.fuse = null;
   state.tapped = false;
-  Object.assign(state.taste, { stick: [0, 0], petals: [], moss: [], mossTimer: 0 });
+  Object.assign(state.taste, NO_HITS(), { moss: [], mossTimer: 0 });
 }
 
 const isOpen = (state, gem) => Number.isInteger(gem) && gem >= 0 && gem < state.open;
