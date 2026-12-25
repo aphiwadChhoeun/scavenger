@@ -102,3 +102,173 @@ test('a coating raises the strength used to size gems', () => {
 test('a coating from a gem below mastery 10 does nothing', () => {
   assert.deepEqual(g.rules(coated(0, 1, 0, 9)), g.gemTrait(coated(0, 1)));
 });
+
+/** Every gem open, with crystals to spare and `best` broken on each. */
+function rich(best = 10) {
+  const s = g.newState();
+  s.open = GEMS.length;
+  Object.assign(s.upgrades, { chisel: 20, lens: 5 });
+  for (const held of s.gems) Object.assign(held, { best, crystal: 1e15 });
+  return s;
+}
+const run = (s, seconds) => {
+  const events = [];
+  g.advance(s, seconds, (more) => events.push(...more), () => 1);
+  return events;
+};
+const about = (value, goal) => assert.ok(Math.abs(value - goal) <= 0.21, `${value} is not about ${goal}`);
+
+test("a coating opens at mastery 10 and costs that gem's crystals", () => {
+  const s = rich();
+  s.gems[1].best = 9;
+  assert.equal(g.coatOpen(s, 1), false);
+  assert.equal(g.coat(s, 1), false);
+  s.gems[1].best = 10;
+  const before = s.gems.map(({ crystal }) => crystal), price = g.coatPrice(s, 1);
+  assert.equal(g.coat(s, 1), true);
+  assert.deepEqual(s.gems.map(({ crystal }, i) => before[i] - crystal), GEMS.map((_, i) => (i === 1 ? price : 0)));
+  assert.deepEqual(s.coat, { gem: 1, seconds: 600 });
+  s.gems[2].crystal = g.coatPrice(s, 2) - 1;
+  assert.equal(g.coat(s, 2), false);
+  for (const bad of [99, -1, 1.5, null]) assert.equal(g.coat(s, bad), false);
+});
+test('the same coating adds 10 minutes, up to 60', () => {
+  const s = rich();
+  for (let i = 0; i < 6; i++) assert.equal(g.coat(s, 1), true);
+  assert.equal(s.coat.seconds, 3600);
+  const { crystal } = s.gems[1];
+  assert.equal(g.coat(s, 1), false);
+  s.coat.seconds = 3001;
+  assert.equal(g.coat(s, 1), false);
+  assert.equal(s.gems[1].crystal, crystal);
+});
+test('another coating replaces the first and its time', () => {
+  const s = rich();
+  for (const gem of [1, 1, 1, 0]) g.coat(s, gem);
+  assert.deepEqual(s.coat, { gem: 0, seconds: 600 });
+});
+test('the price ignores relics, coating, combo and where the drones are', () => {
+  const s = rich();
+  s.upgrades.drone = 10;
+  const price = g.coatPrice(s, 3);
+  s.equipped = ['twin', 'glass', 'hive'];
+  s.combo = 20;
+  s.drones = 5;
+  s.coat = { gem: 2, seconds: 600 };
+  assert.equal(g.coatPrice(s, 3), price);
+});
+test('the price has two figures and grows with the player', () => {
+  const s = rich();
+  const price = g.coatPrice(s, 0);
+  assert.equal(Number(price.toPrecision(2)), price);
+  s.upgrades.chisel += 10;
+  assert.ok(g.coatPrice(s, 0) > price);
+});
+test('it wears only within 3 s of damage', () => {
+  const s = coated(0, 1);
+  g.tap(s);
+  run(s, 59);
+  about(s.coat.seconds, 597);
+  const watched = coated(0, 1);
+  watched.upgrades.drone = 1;
+  run(watched, 5); // the first volley takes a moment
+  const { seconds } = watched.coat;
+  run(watched, 59);
+  about(watched.coat.seconds, seconds - 59);
+});
+test('it does not wear before the first hit after loading', () => {
+  const s = g.deserialize(g.serialize(coated(0, 1), 0));
+  run(s, 30);
+  assert.equal(s.coat.seconds, 600);
+});
+test('it does not wear on its own gem or while closed', () => {
+  const s = coated(1, 1);
+  s.gems[1].best = 10;
+  s.upgrades.drone = 1;
+  run(s, 60);
+  assert.equal(s.coat.seconds, 600);
+  const closed = coated(0, 1);
+  closed.upgrades.drone = 1;
+  g.collectOffline(closed, 3600);
+  assert.equal(closed.coat.seconds, 600);
+});
+test("running out keeps the gem's own progress", () => {
+  const s = coated(8, 4); // Violet Engine with Peridot
+  for (let i = 0; i < 7; i++) g.tap(s, { weak: true });
+  s.taste.moss = [{ id: 1, hits: 1 }];
+  s.coat.seconds = 0.05;
+  const dry = run(s, 0.2).filter(({ type }) => type === 'dry');
+  assert.deepEqual(dry, [{ type: 'dry', gem: 4 }]);
+  assert.deepEqual([s.coat, s.taste.moss, s.taste.wind], [null, [], 7]);
+});
+test('Ember running out mid-countdown leaves no broken numbers', () => {
+  const s = coated(0, 9);
+  g.tap(s);
+  assert.equal(s.fuse, 15);
+  s.coat.seconds = 0.05;
+  run(s, 0.2);
+  s.hp = 1;
+  const events = g.tap(s);
+  assert.equal(events.find((e) => e.type === 'break').quick, false);
+  for (const { shards = 0 } of events) assert.ok(Number.isFinite(shards));
+  assert.ok(Number.isFinite(s.gems[0].shard));
+});
+test('Ember bought on a damaged gem gives no bonus until the next copy', () => {
+  const s = rich();
+  s.hp = g.maxHp(s) / 2;
+  g.coat(s, 9);
+  assert.equal(s.fuse, 0);
+  const whole = rich();
+  g.coat(whole, 9);
+  assert.equal(whole.fuse, null);
+});
+test("adding Ember to Ember Crown leaves the gem's own countdown alone", () => {
+  const s = rich();
+  g.goToGem(s, 9, () => 1);
+  g.tap(s);
+  const { fuse } = s;
+  assert.ok(fuse > 0);
+  g.coat(s, 9);
+  assert.equal(s.fuse, fuse);
+});
+test('replacing a coating clears what the old one left', () => {
+  const s = rich();
+  g.coat(s, 4);
+  s.taste.moss = [{ id: 1, hits: 0 }];
+  g.coat(s, 8);
+  assert.deepEqual(s.taste.moss, []);
+  s.taste.wind = 9;
+  g.coat(s, 2);
+  assert.equal(s.taste.wind, 0);
+});
+test('a coating survives a reload, and a bad one is dropped', () => {
+  const s = rich();
+  g.coat(s, 1);
+  s.coat.seconds = 123.4;
+  const load = (coat) => g.deserialize(JSON.stringify({ ...JSON.parse(g.serialize(s, 0)), coat }));
+  assert.deepEqual(g.deserialize(g.serialize(s, 0)).coat, { gem: 1, seconds: 123.4 });
+  for (const bad of [undefined, null, 5, {}, { gem: 99, seconds: 60 }, { gem: 1, seconds: -1 }, { gem: 1, seconds: 'x' }, { gem: 1, seconds: 0 }]) {
+    const loaded = load(bad);
+    assert.equal(loaded.coat, null);
+    assert.equal(loaded.upgrades.chisel, 20);
+    assert.equal(loaded.gems[1].best, 10);
+  }
+  assert.equal(load({ gem: 1, seconds: 1e9 }).coat.seconds, 3600);
+  s.gems[1].best = 9;
+  assert.equal(g.deserialize(g.serialize(s, 0)).coat, null);
+});
+test('the next thing crystals can buy may be a coating', () => {
+  const s = rich();
+  s.gems[0].best = 9;
+  const without = g.nextCrystalPrice(s, 0);
+  s.gems[0].best = 10;
+  assert.equal(g.nextCrystalPrice(s, 0), Math.min(without, g.coatPrice(s, 0)));
+});
+test('sticky hits on petals do not pass to ordinary weak points', () => {
+  const s = rich();
+  g.goToGem(s, 1, () => 1);
+  g.coat(s, 5);
+  g.tap(s, { weak: true, point: 0 });
+  g.coat(s, 0);
+  assert.deepEqual(s.taste.stick, [0, 0, 0, 0, 0]);
+});

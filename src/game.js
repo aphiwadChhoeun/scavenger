@@ -2,7 +2,7 @@
 // return events describing what happened, which the scene and UI react to.
 import {
   HEALTH, PAY_GROWTH, OPEN_LEVEL, CRYSTAL_COST, CRYSTAL_LEVEL, DRONE_DAMAGE, AWAY, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO,
-  BASE_CRIT, OFFLINE, UPGRADES, GEMS, HUNT, MASTERY, RELICS, RELIC_RULES, RELIC_SLOTS,
+  BASE_CRIT, OFFLINE, UPGRADES, GEMS, COAT, HUNT, MASTERY, RELICS, RELIC_RULES, RELIC_SLOTS,
 } from './config.js';
 import { coatStrengthAt, expectedGain, freshTaste, rulesOf, strengthAt, tasteOf, tideAt } from './tastes.js';
 
@@ -53,6 +53,7 @@ export function newState(now = 0) {
     relics: Object.fromEntries(RELICS.map((r) => [r.id, false])), // owned
     equipped: [],
     coat: null, // the coating in use, as { gem, seconds }: where it is from and how long it lasts
+    sinceDamage: COAT.pause, // seconds since the gem was last hurt; not saved
     taste: freshTaste(),
     toldMastery: true, // false for a save from before mastery, until its player is told
     taps: 0, // since the last Storm Chisel strike
@@ -120,6 +121,7 @@ function dealDamage(state, damage, stats) {
   const fullHp = maxHp(state);
   const trait = rules(state);
   if (trait?.seconds && state.fuse === null) state.fuse = trait.seconds;
+  state.sinceDamage = 0;
   const untouched = state.hp === fullHp;
   const dealt = Math.min(damage, state.hp);
   state.hp -= dealt;
@@ -305,7 +307,21 @@ const NO_HITS = () => ({ stick: [0, 0, 0, 0, 0], petals: [], inHole: false });
 const STEP = 0.1;
 
 /** Advance time by a small step (a frame, not hours: see collectOffline). */
-export function tick(state, dt, random = Math.random) {
+export const tick = (state, dt, random = Math.random) => [...wear(state, dt), ...mine(state, dt, random)];
+
+/** A coating wears while its gem is being mined, unless the gem is the one it came from. */
+function wear(state, dt) {
+  const mining = state.sinceDamage < COAT.pause;
+  state.sinceDamage += dt;
+  if (!state.coat || !mining || state.coat.gem === state.gem) return [];
+  state.coat.seconds -= dt;
+  if (state.coat.seconds > 0) return [];
+  const { gem } = state.coat;
+  setCoat(state, null);
+  return [{ type: 'dry', gem }];
+}
+
+function mine(state, dt, random) {
   runHunt(state, dt);
   const { cycle } = rules(state);
   const water = state.taste.tide;
@@ -380,6 +396,47 @@ export function advance(state, seconds, onEvents, random = Math.random) {
     onEvents(tick(state, Math.min(left, STEP), random));
     if (state.reveal) return;
   }
+}
+
+/** Change the coating, and drop what the player had built up under rules that have gone. */
+function setCoat(state, next) {
+  const { seconds: timed, petals } = rules(state);
+  state.coat = next;
+  const trait = rules(state), { taste } = state;
+  if (!trait.every) Object.assign(taste, { moss: [], mossTimer: 0 });
+  if (trait.petals !== petals) Object.assign(taste, NO_HITS()); // sticky hits belonged to petals, or will
+  if (!trait.stick) taste.stick = NO_HITS().stick;
+  if (!trait.winds) Object.assign(taste, { wind: 0, rush: 0, budget: 0 });
+  if (!trait.rust) taste.rustTimer = 0;
+  if (!trait.cycle) taste.tide = 0;
+  if (!trait.seconds) state.fuse = null;
+  else if (!timed && state.hp < maxHp(state)) state.fuse = 0; // too late for a bonus on this one
+}
+
+/** Whether a gem's coating is for sale. */
+export const coatOpen = (state, gem) => isOpen(state, gem) && coatStrengthAt(state.gems[gem].best) > 0;
+
+/** Crystals for one coat: what the player earns from the gem it is from in about a minute. */
+export function coatPrice(state, gem) {
+  const plain = { ...state, equipped: [], coat: null, drones: null };
+  const { richness, bonusRate } = derive(plain);
+  const bonus = 1 + (FRACTURES.length * FRACTURE_BONUS + BREAK_BONUS) * bonusRate;
+  const shards = strength(plain, gem) * richness * levelPay(state.gems[gem].best) * bonus * 60 * COAT.minutes;
+  return Math.max(1, Number((shards / CRYSTAL_COST).toPrecision(2)));
+}
+
+/** Whether one more coat fits in what is left of this one. */
+export const coatFits = (state, gem) => state.coat?.gem !== gem || state.coat.seconds + COAT.seconds <= COAT.most;
+
+export const canCoat = (state, gem) => coatOpen(state, gem) && coatFits(state, gem) && state.gems[gem].crystal >= coatPrice(state, gem);
+
+/** Buy a coat. The same coating lasts longer; another one takes its place. */
+export function coat(state, gem) {
+  if (!canCoat(state, gem)) return false;
+  state.gems[gem].crystal -= coatPrice(state, gem);
+  if (state.coat?.gem === gem) state.coat.seconds += COAT.seconds;
+  else setCoat(state, { gem, seconds: COAT.seconds });
+  return true;
 }
 
 const isMissing = (state, gem) => !state.finds[gem] && !state.hiding[gem];
@@ -499,14 +556,14 @@ export function buy(state, id) {
   return true;
 }
 
-/** The fewest crystals of a gem that will buy something: a crystal level or a relic. */
+/** The fewest crystals of a gem that will buy something: a crystal level, a relic or a coat. */
 export function nextCrystalPrice(state, gem) {
   const upgrade = UPGRADES.find((u) => u.gem === gem);
   const { every } = CRYSTAL_LEVEL;
   const level = Math.floor(state.upgrades[upgrade.id] / every) * every + every - 1;
   const relic = RELICS.find((r) => r.gems.includes(gem));
   const forRelic = state.relics[relic.id] ? Infinity : relic.price[relic.gems.indexOf(gem)];
-  return Math.min(upgradeCost(upgrade, level).amount, forRelic);
+  return Math.min(upgradeCost(upgrade, level).amount, forRelic, coatOpen(state, gem) ? coatPrice(state, gem) : Infinity);
 }
 
 export const maxConvert = (state, gem) => Math.floor(state.gems[gem].shard / CRYSTAL_COST);
@@ -571,6 +628,12 @@ export function markSeen(state) {
   return fresh.length > 0;
 }
 
+/** The saved coating, unless it is broken or its gem has not earned one. */
+function readCoat(state, raw, amount) {
+  const seconds = Math.min(COAT.most, amount(raw?.seconds));
+  return seconds > 0 && coatOpen(state, raw.gem) ? { gem: raw.gem, seconds } : null;
+}
+
 function readFind(raw, amount) {
   if (!Number.isInteger(raw?.level) || raw.level < 1) return null;
   return { level: raw.level, broken: Math.floor(amount(raw.broken)), date: amount(raw.date, null), seen: raw.seen === true };
@@ -603,6 +666,7 @@ export function deserialize(text) {
     const best = whole(held?.best, Infinity);
     return { level: Math.max(1, whole(held?.level, best + 1)), best, shard: amount(held?.shard), crystal: whole(held?.crystal, Infinity) };
   });
+  state.coat = readCoat(state, raw.coat, amount);
   for (const { id } of UPGRADES) state.upgrades[id] = whole(raw.upgrades?.[id], Infinity);
   state.finds = state.finds.map((_, i) => readFind(raw.finds?.[i], amount));
   state.hiding = state.hiding.map((_, i) => raw.hiding?.[i] === true && !state.finds[i]);
