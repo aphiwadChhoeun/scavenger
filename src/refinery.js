@@ -1,12 +1,12 @@
-// The view behind the Exchange tab: the converter machine in its hall. It
+// The view behind the Refinery tab: the machine in its hall. It
 // shares the gem's renderer, so only one of the two is drawn at a time. Holds
-// visual state only; the wallet has already changed when a conversion plays.
+// visual state only; the wallet has already changed when an order plays.
 import * as THREE from '../vendor/three/three.module.js';
-import { CRYSTAL_COST, GEMS } from './config.js';
-import { nextCrystalPrice } from './game.js';
-import { SIZES, advance, gaugeLevel, smooth, start } from './conversion.js';
+import { INGOT_COST, GEMS } from './config.js';
+import { nextIngotPrice } from './game.js';
+import { SIZES, advance, gaugeLevel, smooth, start } from './refining.js';
 import { crystalMesh, weakLights } from './crystal.js';
-import { buildGem } from './gems.js';
+import { buildIngot } from './gems.js';
 import { NOISE } from './parts.js';
 import { BRIGHT, createBloom } from './bloom.js';
 import { createLightning, createMotes, createSmoke, createSparks } from './particles.js';
@@ -19,7 +19,7 @@ const REACH = { width: 5.3, height: 5.5 }; // what must fit, in world units
 const TOP = 70; // pixels kept clear for the wallet
 const MAX_SHARDS = 240;
 const MAX_FLOCK = 60;
-const HOLD = 1.15; // seconds a finished crystal hangs before it leaves
+const HOLD = 1.15; // seconds a finished ingot hangs before it leaves
 const FLIGHT = 0.55;
 const FRONT = RING_REACH + 0.35; // where it hangs, clear of the rings
 const STEPS = [
@@ -28,10 +28,10 @@ const STEPS = [
 ];
 
 // Stronger than the menu colours, because here they are light sources. Shards
-// are the duller of the two, so pressing them looks like an improvement.
+// are the duller of the two, so refining them looks like an improvement.
 const LIGHTS = GEMS.map(({ hue }) => ({
   shard: new THREE.Color().setHSL(hue / 360, 0.5, 0.42),
-  crystal: new THREE.Color().setHSL(hue / 360, 1, 0.58),
+  ingot: new THREE.Color().setHSL(hue / 360, 1, 0.58),
 }));
 
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -126,7 +126,7 @@ function createFloor(map) {
   return mesh;
 }
 
-/** A gem's finished crystal. There are two, as one can still be leaving when the next is made. */
+/** A gem's finished ingot, cast in the gem's own material. There are two, as one can still be leaving when the next is made. */
 function createProduct(gem) {
   const { hue } = GEMS[gem];
   const look = {
@@ -137,17 +137,17 @@ function createProduct(gem) {
     weak: { value: weakLights() },
   };
   const first = new THREE.Group();
-  first.add(...buildGem(gem + 1).levels[0].map((solid) => crystalMesh(solid, look)));
+  first.add(crystalMesh(buildIngot(), look));
   const models = [first, new THREE.Group().add(...first.children.map((part) => new THREE.Mesh(part.geometry, part.material)))];
   models.forEach((model) => { model.visible = false; });
   return { look, items: models.map((model) => ({ model, age: Infinity, size: 0 })) };
 }
 
 /**
- * `walletPoint()` gives where crystals are shown, in canvas pixels.
+ * `walletPoint()` gives where ingots are shown, in canvas pixels.
  * `onSound(event)` and `onLand(gem)` report what the player should notice.
  */
-export function createExchange(renderer, canvas, { walletPoint, onSound, onLand }) {
+export function createRefinery(renderer, canvas, { walletPoint, onSound, onLand }) {
   const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let stage = null; // everything in the scene, built when first needed
   let width = 1, height = 1, distance = 12;
@@ -156,13 +156,13 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
   let time = 0, spin = 0, nudge = 0, energy = 0.1, press = 0;
   let sinceStrike = Infinity, kick = 0, shake = 0, flash = 0, wavePower = 0;
   let flow = 0;
-  const from = LIGHTS[0].shard.clone(), to = LIGHTS[0].crystal.clone(), glow = new THREE.Color();
+  const from = LIGHTS[0].shard.clone(), to = LIGHTS[0].ingot.clone(), glow = new THREE.Color();
   const look = { x: 0, y: 0, goalX: 0, goalY: 0 }; // follows the pointer
   const riders = Array.from({ length: MAX_SHARDS }, () => ({
     seed: [Math.random(), Math.random(), Math.random(), Math.random()],
     t: Math.random(), size: rand(0.022, 0.05), spin: rand(-6, 6), shown: false,
   }));
-  let flock = []; // small crystals from a big order
+  let flock = []; // small ingots from a big order
 
   const quality = createQuality(STEPS, ({ scale, reflect }) => {
     if (!stage) return;
@@ -201,7 +201,7 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
     const sparks = createSparks(FLOOR), smoke = createSmoke(), motes = createMotes(FEED_GLSL), lightning = createLightning();
     const shine = { flatShading: true, roughness: 0.1, metalness: 0.4 };
     const shards = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1).scale(0.7, 1.25, 0.5), new THREE.MeshStandardMaterial(shine), MAX_SHARDS);
-    const small = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1).scale(0.6, 1, 0.6), new THREE.MeshStandardMaterial(shine), MAX_FLOCK);
+    const small = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.62, 0.6, 4, 1).rotateY(Math.PI / 4).scale(1.9, 1, 1), new THREE.MeshStandardMaterial(shine), MAX_FLOCK);
     for (const swarm of [shards, small]) {
       swarm.frustumCulled = false;
       swarm.count = 0;
@@ -257,7 +257,7 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
     press = nudge = kick = shake = flash = wavePower = 0;
     sinceStrike = Infinity;
     from.copy(LIGHTS[picked].shard);
-    to.copy(LIGHTS[picked].crystal);
+    to.copy(LIGHTS[picked].ingot);
     if (!stage) return;
     stage.sparks.stop();
     stage.smoke.stop();
@@ -297,8 +297,8 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
     quality.reset();
   }
 
-  /** Press shards of a gem into `count` crystals. */
-  function convert(gem, count, size) {
+  /** Refine shards of a gem into `count` ingots. */
+  function refine(gem, count, size) {
     const idle = !run;
     run = start(run, { from: gem, to: gem, count, size });
     if (idle) onSound({ type: 'charge', ...SIZES[size] });
@@ -307,7 +307,7 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
   function hit({ to: made, count, power, final }) {
     const calm = calmQuery.matches;
     onSound({ type: final ? 'strike' : 'clamp', power });
-    const color = LIGHTS[made].crystal;
+    const color = LIGHTS[made].ingot;
     stage.sparks.start(CORE, color, (final ? power : power * 0.5) * (calm ? 0.3 : 1));
     shake = Math.max(shake, final ? power : power * 0.35);
     kick = Math.max(kick, final ? 1 : 0.4);
@@ -330,7 +330,7 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
   }
 
   const ray = new THREE.Vector3(), landing = new THREE.Vector3();
-  /** Where crystals are shown in the wallet, on the plane finished ones hang in. */
+  /** Where ingots are shown in the wallet, on the plane finished ones hang in. */
   function aimAtWallet() {
     const { camera } = stage;
     const p = walletPoint();
@@ -399,13 +399,13 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
         model.position.lerp(landing, flight);
         model.position.y += Math.sin(flight * Math.PI) * 0.35;
         model.scale.setScalar(Math.max(0.001, size * pop(age / 0.35) * (1 - flight * 0.8)));
-        model.rotation.set(0.15, age * (calmQuery.matches ? 0.5 : 1.6) + flight * 5, 0.08);
+        model.rotation.set(0.42, age * (calmQuery.matches ? 0.5 : 1.6) + flight * 5, 0.08);
         if (age >= HOLD + FLIGHT) {
           model.visible = false;
           onLand(gem);
         }
       }
-      shade.heat.value = 0.5 + (youngest < 9 ? 1.6 * Math.exp(-youngest * 3) : 0);
+      shade.heat.value = 0.5 + (youngest < 9 ? 2.6 * Math.exp(-youngest * 2.4) : 0); // out hot, then cooling
     }
 
     const { small } = stage;
@@ -426,7 +426,7 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
       pose.scale.setScalar(bird.size);
       pose.updateMatrix();
       small.setMatrixAt(i, pose.matrix);
-      small.setColorAt(i, color.copy(LIGHTS[bird.to].crystal).multiplyScalar(1.6));
+      small.setColorAt(i, color.copy(LIGHTS[bird.to].ingot).multiplyScalar(1.6));
     });
     small.count = flock.length;
     small.instanceMatrix.needsUpdate = small.instanceColor.needsUpdate = true;
@@ -454,11 +454,11 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
         goal = run.struck ? 0.1 + power * Math.exp(-run.time * 2.4) : 0.18 + power * run.charge;
         if (before.struck && !run.struck) onSound({ type: 'charge', ...SIZES[run.size] });
         from.lerp(LIGHTS[run.from].shard, ease(dt, 9));
-        to.lerp(LIGHTS[run.to].crystal, ease(dt, 9));
+        to.lerp(LIGHTS[run.to].ingot, ease(dt, 9));
       }
     } else {
       from.lerp(LIGHTS[picked].shard, ease(dt, 3));
-      to.lerp(LIGHTS[picked].crystal, ease(dt, 3));
+      to.lerp(LIGHTS[picked].ingot, ease(dt, 3));
     }
     // The jaws shut at once, but always open smoothly.
     const shut = run?.press ?? 0;
@@ -470,7 +470,7 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
 
     reactor.pose({ press, spin, energy, time, present: smooth((sinceStrike - 0.5) / 0.6) });
     reactor.light({ a: from, b: to, glow, energy, kick: calm ? 0 : kick, time, spin });
-    [['shard', CRYSTAL_COST], ['crystal', nextCrystalPrice(state, picked)]].forEach(([id, cost], i) => {
+    [['shard', INGOT_COST], ['ingot', nextIngotPrice(state, picked)]].forEach(([id, cost], i) => {
       const gauge = reactor.gauges[i];
       gauge.color.value.copy(LIGHTS[picked][id]);
       gauge.time.value = time;
@@ -539,7 +539,7 @@ export function createExchange(renderer, canvas, { walletPoint, onSound, onLand 
   return {
     /** Choose the gem to press. Orders already in the machine finish first. */
     setGem(gem) { picked = gem; },
-    prepare, enter, leave, resize, convert, update, draw,
+    prepare, enter, leave, resize, refine, update, draw,
     /** The player tapped the machine: the rings swing, and that is all. */
     nudge() { nudge = 1; kick = Math.max(kick, 0.3); },
     get stats() { return { ...quality.step, run, energy, flock: flock.length, calls: renderer.info.render.calls }; },

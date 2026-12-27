@@ -22,9 +22,9 @@ A browser clicker about cracking giant gems. Nothing to install and no build ste
 | `src/scene.js` | The gem's 3D scene, plus flat effects: numbers, rings, weak point |
 | `src/cavern.js` | The cave around the gem: rock, lake and light |
 | `src/cavelight.js` | How strongly the cave answers each hit. No browser code |
-| `src/exchange.js` | The converter machine's scene, shown on the Exchange tab |
+| `src/refinery.js` | The refinery's scene, shown on the Refinery tab |
 | `src/reactor.js` | The machine's model and how it moves. Its shapes and metals are in `parts.js` |
-| `src/conversion.js` | When the machine charges, clamps and strikes. No browser code |
+| `src/refining.js` | When the machine charges, clamps and strikes. No browser code |
 | `src/particles.js`, `src/bloom.js` | Sparks, smoke and lightning, and the glow, for both scenes |
 | `src/quality.js` | Lowers the resolution on slow devices |
 | `src/ui.js` | Wallet, tabs and buttons |

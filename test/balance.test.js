@@ -1,7 +1,7 @@
 // The balance the design asks for, checked with a simulated player.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CRYSTAL_COST, GEMS, RELICS, UPGRADES } from '../src/config.js';
+import { INGOT_COST, GEMS, RELICS, UPGRADES } from '../src/config.js';
 import { simulate, tasteGain } from '../tools/simulate.js';
 
 const two = simulate({ minutes: 120 });
@@ -37,7 +37,7 @@ test('the economy does not run away in ten hours', () => {
 test('each relic costs 2-8 minutes of income', () => {
   const { incomeAtLevel3 } = simulate({ minutes: 240 }); // the last gem's level 3 falls after two hours
   for (const { id, gems, price } of RELICS) {
-    const minutes = (price[0] + price[1]) * CRYSTAL_COST / incomeAtLevel3[Math.max(...gems)];
+    const minutes = (price[0] + price[1]) * INGOT_COST / incomeAtLevel3[Math.max(...gems)];
     assert.ok(minutes >= 2 && minutes <= 8, `${id}: ${minutes}`);
   }
 });

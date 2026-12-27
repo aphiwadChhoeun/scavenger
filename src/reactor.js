@@ -1,5 +1,5 @@
-// The converter machine: a burning core inside three spinning rings, fed by a
-// glass funnel. This is the model and how it moves; exchange.js lights it and
+// The refinery machine: a burning core inside three spinning rings, fed by a
+// glass funnel. This is the model and how it moves; refinery.js lights it and
 // decides when.
 import * as THREE from '../vendor/three/three.module.js';
 import { Assembly, block, coreMaterial, createMetals, glassMaterial, hoop, lampMaterial, liquidMaterial, pipe, plate, shaftMaterial, turned } from './parts.js';
@@ -141,7 +141,7 @@ export function createReactor() {
 
   return {
     group,
-    gauges, // shards on the left, crystals on the right
+    gauges, // shards on the left, ingots on the right
     /** Colours: `a` going in, `b` coming out, `glow` the mix of the two. */
     light({ a, b, glow, energy, kick, time, spin }) {
       lamp.uniforms.color.value.copy(glow);

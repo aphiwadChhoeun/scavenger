@@ -173,6 +173,21 @@ function cutStone(points, { rings, front, back, at = 0 }) {
   return moveSolid(solidFrom(planes), [mid[0], mid[1], at]);
 }
 
+/** A cast bar: longest across, with sloping sides and bevelled edges. Every gem's ingot has this shape. */
+export function buildIngot() {
+  const bar = { x: 1.15, y: 0.36, z: 0.52 }; // half its size at the base
+  const planes = [{ n: [0, 1, 0], d: bar.y }, { n: [0, -1, 0], d: bar.y }];
+  for (const side of [-1, 1]) {
+    const end = [side, 0.32, 0], flank = [0, 0.32, side];
+    const foot = [side * bar.x, -bar.y, side * bar.z];
+    planes.push(plane(end, foot), plane(flank, foot));
+    // Bevels along the top, then down the corners.
+    planes.push(plane([side, 1.1, 0], [side * (bar.x - 0.29), bar.y, 0]), plane([0, 1.1, side], [0, bar.y, side * (bar.z - 0.29)]));
+    for (const other of [-1, 1]) planes.push(plane([side, 0.45, other], [side * (bar.x - 0.12), -bar.y, other * bar.z]));
+  }
+  return solidFrom(planes);
+}
+
 /** A six-sided crystal growing from `base` along `dir`, pointed at the end. */
 function spike(base, dir, length, radius, { tip = 0.35, double = false, turn = 0, sides = 6 } = {}) {
   const u = unit(dir);

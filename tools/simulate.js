@@ -2,7 +2,7 @@
 // reports when gems open and where the time goes.
 import { pathToFileURL } from 'node:url';
 import * as g from '../src/game.js';
-import { BREAK_BONUS, CRYSTAL_COST, CRYSTAL_LEVEL, FRACTURES, FRACTURE_BONUS, GEMS, OPEN_LEVEL, UPGRADES } from '../src/config.js';
+import { BREAK_BONUS, INGOT_COST, INGOT_LEVEL, FRACTURES, FRACTURE_BONUS, GEMS, OPEN_LEVEL, UPGRADES } from '../src/config.js';
 import { seededRandom } from '../src/gems.js';
 import { FLOWER_IN_HOLE, expectedGain } from '../src/tastes.js';
 
@@ -116,23 +116,23 @@ function worth(s, player, away) {
 
 /** What the next `count` levels of an upgrade cost, in shards still to mine. */
 function missingFor(s, upgrade, count) {
-  const { shard, crystal } = s.gems[upgrade.gem];
-  let shards = -shard, crystals = -crystal;
+  const { shard, ingot } = s.gems[upgrade.gem];
+  let shards = -shard, ingots = -ingot;
   for (let i = 0; i < count; i++) {
     const { currency, amount } = g.upgradeCost(upgrade, s.upgrades[upgrade.id] + i);
-    if (currency === 'crystal') crystals += amount;
+    if (currency === 'ingot') ingots += amount;
     else shards += amount;
   }
-  return Math.max(1, shards + Math.max(0, crystals) * CRYSTAL_COST);
+  return Math.max(1, shards + Math.max(0, ingots) * INGOT_COST);
 }
 
 /**
  * Each open gem's upgrade: what it is worth for each shard and each second. The
- * player looks at the next level and at the next crystal level, a bigger jump.
+ * player looks at the next level and at the next ingot level, a bigger jump.
  */
 function options(s, player, away) {
   const now = worth(s, player, away);
-  const { every } = CRYSTAL_LEVEL;
+  const { every } = INGOT_LEVEL;
   return UPGRADES.filter(({ gem }) => gem < s.open).map((upgrade) => {
     const { gem, id } = upgrade;
     const level = s.upgrades[id];
@@ -166,10 +166,10 @@ function wantedCoat(s, player) {
   return wanted;
 }
 
-/** Buy the coating, pressing crystals for it. If it costs too much, go and mine its gem. */
+/** Buy the coating, refining ingots for it. If it costs too much, go and mine its gem. */
 function runErrand(s, gem) {
-  const short = g.coatPrice(s, gem) - s.gems[gem].crystal;
-  if (short > 0) g.convert(s, gem, short);
+  const short = g.coatPrice(s, gem) - s.gems[gem].ingot;
+  if (short > 0) g.refine(s, gem, short);
   if (g.coat(s, gem)) return null;
   g.goToGem(s, gem, () => 1);
   return gem;
@@ -207,8 +207,8 @@ function shop(s, onBuy, saving = null) {
       const { gem, id } = upgrade;
       if (gem === saving) continue;
       const { currency, amount } = g.upgradeCost(upgrade, s.upgrades[id]);
-      const short = currency === 'crystal' ? amount - s.gems[gem].crystal : 0;
-      if (short > 0) g.convert(s, gem, short);
+      const short = currency === 'ingot' ? amount - s.gems[gem].ingot : 0;
+      if (short > 0) g.refine(s, gem, short);
       if (g.buy(s, id)) { bought = true; onBuy(id); }
     }
   }

@@ -4,7 +4,7 @@
 export const HEALTH = { base: 300, gemGrowth: 7, levelGrowth: 3 };
 export const PAY_GROWTH = 1.25; // shards per point of damage, compounding per level
 export const OPEN_LEVEL = 3; // breaking this level of the newest gem opens the next
-export const CRYSTAL_COST = 100; // shards of a gem that make one of its crystals
+export const INGOT_COST = 100; // shards of a gem that make one of its ingots
 
 export const FRACTURES = [0.75, 0.5, 0.25]; // health fractions that trigger a burst
 export const FRACTURE_BONUS = 0.05; // share of max health paid as bonus shards
@@ -17,9 +17,9 @@ export const BASE_CRIT = 4;
 export const AWAY = { share: 0.7, gap: 0.9 }; // pay from drones away from the player; each level of Long haul shrinks the gap to 1
 export const OFFLINE = { baseHours: 2, minSeconds: 60 };
 
-// Every 10th level of an upgrade costs crystals, at `price` times the ordinary
+// Every 10th level of an upgrade costs ingots, at `price` times the ordinary
 // price. It doubles Chisel and Drone, and counts as this many levels for the rest.
-export const CRYSTAL_LEVEL = { every: 10, price: 2, counts: 3 };
+export const INGOT_LEVEL = { every: 10, price: 2, counts: 3 };
 export const DRONE_DAMAGE = 80; // per level, before doubling
 
 // Each gem's material buys one upgrade. `gem` is a position in GEMS, and `base`
@@ -116,7 +116,7 @@ export const HUNT = {
 
 export const RELIC_SLOTS = 3;
 
-// Relics change a rule. `gems` are positions in GEMS, and `price` is crystals of
+// Relics change a rule. `gems` are positions in GEMS, and `price` is ingots of
 // each: together about 2-8 minutes of income when the later gem first reaches
 // OPEN_LEVEL. Hues stay clear of amber, which means weak points. The numbers in
 // `RELIC_RULES` are used by game.js.

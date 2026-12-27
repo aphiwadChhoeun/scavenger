@@ -1,4 +1,4 @@
-// Particles for the converter machine. Sparks, smoke and motes are worked out
+// Particles for the refinery machine. Sparks, smoke and motes are worked out
 // on the GPU from a seed and an age, so a burst costs nothing to start.
 import * as THREE from '../vendor/three/three.module.js';
 import { NOISE, lampMaterial } from './parts.js';

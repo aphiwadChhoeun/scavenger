@@ -1,7 +1,7 @@
 // Game rules only: no DOM, no canvas, no clock. Actions change `state` and
 // return events describing what happened, which the scene and UI react to.
 import {
-  HEALTH, PAY_GROWTH, OPEN_LEVEL, CRYSTAL_COST, CRYSTAL_LEVEL, DRONE_DAMAGE, AWAY, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO,
+  HEALTH, PAY_GROWTH, OPEN_LEVEL, INGOT_COST, INGOT_LEVEL, DRONE_DAMAGE, AWAY, FRACTURES, FRACTURE_BONUS, BREAK_BONUS, RESPAWN_SECONDS, COMBO,
   BASE_CRIT, OFFLINE, UPGRADES, GEMS, COAT, HUNT, MASTERY, RELICS, RELIC_RULES, RELIC_SLOTS,
 } from './config.js';
 import { coatStrengthAt, expectedGain, freshTaste, rulesOf, strengthAt, tasteOf, tideAt } from './tastes.js';
@@ -32,7 +32,7 @@ export function newState(now = 0) {
     gem: 0, // the one being mined
     open: 1, // how many gems are open, in order
     // `best` is the highest level broken, or 0.
-    gems: GEMS.map(() => ({ level: 1, best: 0, shard: 0, crystal: 0 })),
+    gems: GEMS.map(() => ({ level: 1, best: 0, shard: 0, ingot: 0 })),
     drones: null, // the gem they were sent to, or null while they follow the player
     hp: levelHp(0, 1),
     fracture: 0,
@@ -63,16 +63,16 @@ export function newState(now = 0) {
   };
 }
 
-/** What a level is worth, as each crystal level counts for several. */
-export const effective = (level) => level + (CRYSTAL_LEVEL.counts - 1) * Math.floor(level / CRYSTAL_LEVEL.every);
+/** What a level is worth, as each ingot level counts for several. */
+export const effective = (level) => level + (INGOT_LEVEL.counts - 1) * Math.floor(level / INGOT_LEVEL.every);
 
 const has = (state, relic) => state.equipped.includes(relic);
 
 /** Everything computed from upgrade levels and equipped relics. */
 export function derive(state) {
   const u = state.upgrades;
-  // Chisel and Drone double at crystal levels; the rest count them as several.
-  const doubled = (level) => 2 ** Math.floor(level / CRYSTAL_LEVEL.every);
+  // Chisel and Drone double at ingot levels; the rest count them as several.
+  const doubled = (level) => 2 ** Math.floor(level / INGOT_LEVEL.every);
   const all = 1.25 ** effective(u.resonance);
   const comboBonus = 1 + COMBO.perStack * state.combo;
   const droneDamage = DRONE_DAMAGE * u.drone * doubled(u.drone) * all
@@ -429,24 +429,24 @@ function setCoat(state, next) {
 /** Whether a gem's coating is for sale. */
 export const coatOpen = (state, gem) => isOpen(state, gem) && coatStrengthAt(state.gems[gem].best) > 0;
 
-/** Crystals for one coat: what the player earns from the gem it is from in about a minute. */
+/** Ingots for one coat: what the player earns from the gem it is from in about a minute. */
 export function coatPrice(state, gem) {
   const plain = { ...state, equipped: [], coat: null, drones: null };
   const { richness, bonusRate } = derive(plain);
   const bonus = 1 + (FRACTURES.length * FRACTURE_BONUS + BREAK_BONUS) * bonusRate;
   const shards = strength(plain, gem) * richness * levelPay(state.gems[gem].best) * bonus * 60 * COAT.minutes;
-  return Math.max(1, Number((shards / CRYSTAL_COST).toPrecision(2)));
+  return Math.max(1, Number((shards / INGOT_COST).toPrecision(2)));
 }
 
 /** Whether one more coat fits in what is left of this one. */
 export const coatFits = (state, gem) => state.coat?.gem !== gem || state.coat.seconds + COAT.seconds <= COAT.most;
 
-export const canCoat = (state, gem) => coatOpen(state, gem) && coatFits(state, gem) && state.gems[gem].crystal >= coatPrice(state, gem);
+export const canCoat = (state, gem) => coatOpen(state, gem) && coatFits(state, gem) && state.gems[gem].ingot >= coatPrice(state, gem);
 
 /** Buy a coat. The same coating lasts longer; another one takes its place. */
 export function coat(state, gem) {
   if (!canCoat(state, gem)) return false;
-  state.gems[gem].crystal -= coatPrice(state, gem);
+  state.gems[gem].ingot -= coatPrice(state, gem);
   if (state.coat?.gem === gem) state.coat.seconds += COAT.seconds;
   else setCoat(state, { gem, seconds: COAT.seconds });
   return true;
@@ -550,11 +550,11 @@ export function huntLevel(state, gem) {
   return best;
 }
 
-/** The price of the next level, in shards or crystals of the upgrade's gem. */
+/** The price of the next level, in shards or ingots of the upgrade's gem. */
 export function upgradeCost(upgrade, level) {
   const amount = upgrade.base * HEALTH.gemGrowth ** upgrade.gem * upgrade.growth ** level;
-  return (level + 1) % CRYSTAL_LEVEL.every === 0
-    ? { currency: 'crystal', amount: Math.ceil(amount * CRYSTAL_LEVEL.price / CRYSTAL_COST) }
+  return (level + 1) % INGOT_LEVEL.every === 0
+    ? { currency: 'ingot', amount: Math.ceil(amount * INGOT_LEVEL.price / INGOT_COST) }
     : { currency: 'shard', amount: Math.ceil(amount) };
 }
 
@@ -569,23 +569,23 @@ export function buy(state, id) {
   return true;
 }
 
-/** The fewest crystals of a gem that will buy something: a crystal level, a relic or a coat. */
-export function nextCrystalPrice(state, gem) {
+/** The fewest ingots of a gem that will buy something: an ingot level, a relic or a coat. */
+export function nextIngotPrice(state, gem) {
   const upgrade = UPGRADES.find((u) => u.gem === gem);
-  const { every } = CRYSTAL_LEVEL;
+  const { every } = INGOT_LEVEL;
   const level = Math.floor(state.upgrades[upgrade.id] / every) * every + every - 1;
   const relic = RELICS.find((r) => r.gems.includes(gem));
   const forRelic = state.relics[relic.id] ? Infinity : relic.price[relic.gems.indexOf(gem)];
   return Math.min(upgradeCost(upgrade, level).amount, forRelic, coatOpen(state, gem) ? coatPrice(state, gem) : Infinity);
 }
 
-export const maxConvert = (state, gem) => Math.floor(state.gems[gem].shard / CRYSTAL_COST);
+export const maxRefine = (state, gem) => Math.floor(state.gems[gem].shard / INGOT_COST);
 
-/** Press a gem's shards into crystals of the same gem. */
-export function convert(state, gem, count) {
-  if (!isOpen(state, gem) || !Number.isInteger(count) || count < 1 || count > maxConvert(state, gem)) return false;
-  state.gems[gem].shard -= count * CRYSTAL_COST;
-  state.gems[gem].crystal += count;
+/** Refine a gem's shards into ingots of the same gem. */
+export function refine(state, gem, count) {
+  if (!isOpen(state, gem) || !Number.isInteger(count) || count < 1 || count > maxRefine(state, gem)) return false;
+  state.gems[gem].shard -= count * INGOT_COST;
+  state.gems[gem].ingot += count;
   return true;
 }
 
@@ -594,14 +594,14 @@ export const relicOpen = (state, relic) => relic.gems.every((gem) => isOpen(stat
 
 export function canCraft(state, relic) {
   return !state.relics[relic.id] && relicOpen(state, relic)
-    && relic.gems.every((gem, i) => state.gems[gem].crystal >= relic.price[i]);
+    && relic.gems.every((gem, i) => state.gems[gem].ingot >= relic.price[i]);
 }
 
 /** Make a relic, and equip it if a slot is free. */
 export function craft(state, id) {
   const relic = RELICS.find((r) => r.id === id);
   if (!relic || !canCraft(state, relic)) return false;
-  relic.gems.forEach((gem, i) => { state.gems[gem].crystal -= relic.price[i]; });
+  relic.gems.forEach((gem, i) => { state.gems[gem].ingot -= relic.price[i]; });
   state.relics[id] = true;
   toggleRelic(state, id);
   return true;
@@ -662,7 +662,10 @@ export function freshFromOld(text, now) {
   return raw?.version === 1 ? { ...newState(now), muted: raw.muted === true } : null;
 }
 
-/** Rebuild a valid state from a save. Returns null if it is unusable. */
+/**
+ * Rebuild a valid state from a save. Returns null if it is unusable. Ingots
+ * were called crystals in older saves.
+ */
 export function deserialize(text) {
   let raw;
   try { raw = JSON.parse(text); } catch { return null; }
@@ -677,7 +680,7 @@ export function deserialize(text) {
   state.gems = state.gems.map((_, i) => {
     const held = raw.gems?.[i];
     const best = whole(held?.best, Infinity);
-    return { level: Math.max(1, whole(held?.level, best + 1)), best, shard: amount(held?.shard), crystal: whole(held?.crystal, Infinity) };
+    return { level: Math.max(1, whole(held?.level, best + 1)), best, shard: amount(held?.shard), ingot: whole(held?.ingot ?? held?.crystal, Infinity) };
   });
   state.coat = readCoat(state, raw.coat, amount);
   for (const { id } of UPGRADES) state.upgrades[id] = whole(raw.upgrades?.[id], Infinity);

@@ -83,7 +83,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .toast { position: absolute; left: 50%; bottom: 54px; width: max-content; max-width: 90%; transform: translate(-50%, 12px); padding: 10px 16px; border-radius: 8px; background: var(--text); color: #1a2221; font-weight: 600; opacity: 0; transition: .25s; pointer-events: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* The converter machine has the space to itself. */
+/* The refinery has the space to itself. */
 .machine .mined, .machine .health, .machine .trait-note, .machine .combo, .machine .hint, .machine .away, .machine #effects { display: none; }
 .machine #scene { cursor: default; }
 
@@ -105,9 +105,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .buy:hover:not(:disabled) { filter: brightness(1.12); }
 .buy:active:not(:disabled) { transform: scale(.96); }
 .buy:disabled { background: none; border-color: var(--line); color: var(--soft); cursor: default; }
-.convert { display: block; }
-.convert .actions { display: flex; gap: 8px; margin-top: 10px; }
-.convert .buy { flex: 1; min-width: 0; }
+.refine { display: block; }
+.refine .actions { display: flex; gap: 8px; margin-top: 10px; }
+.refine .buy { flex: 1; min-width: 0; }
 
 .note { margin: 0 0 12px; font-size: 13px; color: var(--soft); }
 #relic-slots { --c: var(--text); margin-bottom: 2px; }

@@ -64,7 +64,7 @@ test('offline pay needs drones and respects the cap', () => {
 test('saves round-trip and bad saves are repaired or rejected', () => {
   const s = g.newState();
   s.upgrades.chisel = 4;
-  s.gems[0].crystal = 7;
+  s.gems[0].ingot = 7;
   g.tap(s);
   const loaded = g.deserialize(g.serialize(s, 123));
   assert.equal(loaded.lastSeen, 123);
@@ -139,14 +139,14 @@ test('only open gems and reached levels can be visited, and each gem keeps its l
   assert.equal(g.goToLevel(s, 0), false);
 });
 
-test('crystals are made from the same gem only', () => {
+test('ingots are made from the same gem only', () => {
   const s = g.newState();
   s.open = 2;
   s.gems[1].shard = 250;
-  assert.equal(g.convert(s, 0, 1), false);
-  for (const count of [3, 0, 1.5]) assert.equal(g.convert(s, 1, count), false);
-  assert.equal(g.convert(s, 1, 2), true);
-  assert.deepEqual([s.gems[1].shard, s.gems[1].crystal, s.gems[0].crystal], [50, 2, 0]);
+  assert.equal(g.refine(s, 0, 1), false);
+  for (const count of [3, 0, 1.5]) assert.equal(g.refine(s, 1, count), false);
+  assert.equal(g.refine(s, 1, 2), true);
+  assert.deepEqual([s.gems[1].shard, s.gems[1].ingot, s.gems[0].ingot], [50, 2, 0]);
 });
 
 test('closing the game just after a break returns at the next level', () => {
@@ -157,11 +157,11 @@ test('closing the game just after a break returns at the next level', () => {
 });
 
 test('a damaged save is repaired', () => {
-  const raw = { ...g.newState(), open: 2, gem: 7, gems: [{ level: 9, best: 2, shard: -5, crystal: 'x' }, null] };
+  const raw = { ...g.newState(), open: 2, gem: 7, gems: [{ level: 9, best: 2, shard: -5, ingot: 'x' }, null] };
   const s = g.deserialize(JSON.stringify(raw));
   assert.deepEqual([s.open, s.gem, s.gems.length], [2, 1, 10]);
-  assert.deepEqual(s.gems[0], { level: 3, best: 2, shard: 0, crystal: 0 });
-  assert.deepEqual(s.gems[1], { level: 1, best: 0, shard: 0, crystal: 0 });
+  assert.deepEqual(s.gems[0], { level: 3, best: 2, shard: 0, ingot: 0 });
+  assert.deepEqual(s.gems[1], { level: 1, best: 0, shard: 0, ingot: 0 });
 });
 
 test('an old save starts fresh and keeps only the sound setting', () => {
@@ -196,27 +196,27 @@ test('every gem pays for exactly one upgrade', () => {
   assert.deepEqual(UPGRADES.map((u) => u.gem).sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 });
 
-test('every 10th level costs crystals, at twice the ordinary price', () => {
+test('every 10th level costs ingots, at twice the ordinary price', () => {
   assert.deepEqual(g.upgradeCost(up('chisel'), 0), { currency: 'shard', amount: 24 });
   assert.deepEqual(g.upgradeCost(up('drone'), 0), { currency: 'shard', amount: 700 });
-  assert.deepEqual(g.upgradeCost(up('chisel'), 9), { currency: 'crystal', amount: Math.ceil(24 * 1.32 ** 9 * 2 / 100) });
+  assert.deepEqual(g.upgradeCost(up('chisel'), 9), { currency: 'ingot', amount: Math.ceil(24 * 1.32 ** 9 * 2 / 100) });
   assert.equal(g.upgradeCost(up('chisel'), 10).currency, 'shard');
 });
 
-test('a crystal level counts as three', () => {
+test('an ingot level counts as three', () => {
   assert.deepEqual([9, 10, 11, 20].map(g.effective), [9, 12, 13, 24]);
 });
 
-test('a crystal level is refused without crystals, however many shards are held', () => {
+test('an ingot level is refused without ingots, however many shards are held', () => {
   const s = g.newState();
   s.upgrades.chisel = 9;
   s.gems[0].shard = 1e9;
   const before = structuredClone(s);
   assert.equal(g.buy(s, 'chisel'), false);
   assert.deepEqual(s, before);
-  s.gems[0].crystal = g.upgradeCost(up('chisel'), 9).amount;
+  s.gems[0].ingot = g.upgradeCost(up('chisel'), 9).amount;
   assert.equal(g.buy(s, 'chisel'), true);
-  assert.deepEqual([s.gems[0].crystal, s.gems[0].shard], [0, 1e9]);
+  assert.deepEqual([s.gems[0].ingot, s.gems[0].shard], [0, 1e9]);
 });
 
 test('an upgrade is locked until its gem is open', () => {
@@ -247,13 +247,13 @@ test('Long haul nears full pay but never reaches it', () => {
   assert.ok(share(100) < 1);
 });
 
-test('the next crystal price is the nearest upgrade or relic', () => {
+test('the next ingot price is the nearest upgrade or relic', () => {
   const s = g.newState();
-  assert.equal(g.nextCrystalPrice(s, 0), g.upgradeCost(up('chisel'), 9).amount);
+  assert.equal(g.nextIngotPrice(s, 0), g.upgradeCost(up('chisel'), 9).amount);
   s.upgrades.chisel = 200;
-  assert.equal(g.nextCrystalPrice(s, 0), RELICS.find((r) => r.id === 'twin').price[0]);
+  assert.equal(g.nextIngotPrice(s, 0), RELICS.find((r) => r.id === 'twin').price[0]);
   s.relics.twin = true;
-  assert.equal(g.nextCrystalPrice(s, 0), g.upgradeCost(up('chisel'), 209).amount);
+  assert.equal(g.nextIngotPrice(s, 0), g.upgradeCost(up('chisel'), 209).amount);
 });
 
 const AWAY_PAY = DRONE_DAMAGE * AWAY.share; // one drone, a second, at level 1
@@ -315,4 +315,11 @@ test('pay while closed goes to the drones\' gem, or else the player\'s', () => {
     assert.deepEqual([pay.gem, pay.shards], [gem, AWAY_PAY * 3600]);
     assert.equal(s.gems[gem].shard, pay.shards);
   }
+});
+
+test('crystals from before the refinery load as ingots', () => {
+  const load = (held) => g.deserialize(JSON.stringify({ ...g.newState(), gems: [{ level: 1, best: 0, shard: 5, ...held }] })).gems[0];
+  assert.deepEqual(load({ crystal: 31 }), { level: 1, best: 0, shard: 5, ingot: 31 });
+  assert.equal(load({ ingot: 0, crystal: 9 }).ingot, 0, 'spent ingots do not come back');
+  assert.equal(load({ ingot: 12 }).ingot, 12);
 });

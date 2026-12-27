@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, gaugeLevel, start } from '../src/conversion.js';
+import { advance, gaugeLevel, start } from '../src/refining.js';
 
-// Orders are named by what they make; two gems' crystals are two kinds.
-const crystal = (count, size) => ({ from: 'shard', to: 'crystal', count, size });
+// Orders are named by what they make; two gems' ingots are two kinds.
+const ingot = (count, size) => ({ from: 'shard', to: 'ingot', count, size });
 const other = (count, size) => ({ from: 'shard', to: 'other', count, size });
 
 /** Run until the machine is idle, and list what it hit. */
@@ -21,7 +21,7 @@ const finals = (hits) => hits.filter((hit) => hit.final);
 
 test('bigger orders get more blows before one final strike', () => {
   for (const [size, blows] of [['pulse', 0], ['surge', 2], ['overload', 5]]) {
-    const hits = play(start(null, crystal(3, size)));
+    const hits = play(start(null, ingot(3, size)));
     assert.equal(hits.length, blows + 1, size);
     assert.equal(finals(hits).length, 1);
     assert.ok(hits.at(-1).final, 'the strike comes last');
@@ -29,14 +29,14 @@ test('bigger orders get more blows before one final strike', () => {
 });
 
 test('a slow frame cannot skip a hit', () => {
-  assert.equal(play(start(null, crystal(3, 'overload')), 1.5).length, 6);
+  assert.equal(play(start(null, ingot(3, 'overload')), 1.5).length, 6);
 });
 
 test('a repeat click adds to the order without delaying it', () => {
-  const alone = finals(play(start(null, crystal(1, 'pulse'))))[0];
-  let run = start(null, crystal(1, 'pulse'));
+  const alone = finals(play(start(null, ingot(1, 'pulse'))))[0];
+  let run = start(null, ingot(1, 'pulse'));
   run = advance(run, 0.5).run;
-  run = start(run, crystal(10, 'surge'));
+  run = start(run, ingot(10, 'surge'));
   const [strike] = finals(play(run));
   assert.equal(strike.count, 11);
   assert.equal(strike.size, 'surge');
@@ -44,22 +44,22 @@ test('a repeat click adds to the order without delaying it', () => {
 });
 
 test('an order for another gem waits its turn', () => {
-  let run = start(null, crystal(2, 'pulse'));
+  let run = start(null, ingot(2, 'pulse'));
   run = start(run, other(1, 'pulse'));
   run = start(run, other(1, 'surge'));
-  run = start(run, crystal(3, 'pulse'));
-  assert.deepEqual(finals(play(run)).map((hit) => [hit.to, hit.count]), [['crystal', 5], ['other', 2]]);
+  run = start(run, ingot(3, 'pulse'));
+  assert.deepEqual(finals(play(run)).map((hit) => [hit.to, hit.count]), [['ingot', 5], ['other', 2]]);
 });
 
 test('a click after the strike starts again', () => {
-  let run = start(null, crystal(1, 'pulse'));
+  let run = start(null, ingot(1, 'pulse'));
   while (!run.struck) run = advance(run, 1 / 60).run;
-  run = start(run, crystal(4, 'pulse'));
+  run = start(run, ingot(4, 'pulse'));
   assert.deepEqual(finals(play(run)).map((hit) => hit.count), [4]);
 });
 
 test('the jaws stay within reach and end open', () => {
-  let run = start(null, crystal(9, 'overload'));
+  let run = start(null, ingot(9, 'overload'));
   let most = 0;
   let last;
   while (run) {

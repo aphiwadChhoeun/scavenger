@@ -7,7 +7,7 @@
 
 ## 1. Summary
 
-A browser clicker about cracking giant gems. A huge gem fills the middle of the screen. The player taps it to deal damage, every hit throws off shards, and each gem's shards buy a different kind of power. Breaking a gem brings its next, tougher level, and level 3 opens the next gem. Shards are refined into that gem's crystals, which pay for the biggest upgrades and for relics that change how the game plays.
+A browser clicker about cracking giant gems. A huge gem fills the middle of the screen. The player taps it to deal damage, every hit throws off shards, and each gem's shards buy a different kind of power. Breaking a gem brings its next, tougher level, and level 3 opens the next gem. Shards are refined into that gem's ingots, which pay for the biggest upgrades and for relics that change how the game plays.
 
 - **Platform:** desktop and phone browsers, single player, saved on the device
 - **Session (proposed):** 5-15 minutes active, with progress continuing while away
@@ -25,7 +25,7 @@ Use these to accept or reject features. They are working assumptions until the p
 
     choose a gem -> tap it -> its shards -> its own upgrade -> more damage
        ^                         |                                |
-       |                         +-> its crystals -> every 10th   |
+       |                         +-> its ingots -> every 10th     |
        |                                 level, and relics        |
        +---- next level, or a new gem <- gem breaks <-------------+
 
@@ -95,7 +95,7 @@ The tide and moss affect taps, lightning, rust and bursts, never drones. Rust an
 
 **Known weakness:** at a Volatile gem's outgrown levels, a tap or two always earns its bonus. At strength 1 it adds at most 36% to that gem's pay before Shatter, and more as Shatter rises: about 66% at level 9. Strengths 2 and 3 add more and have not been measured.
 
-**Coatings.** A coating gives the player's mining another gem's taste, without its drawback. It is bought in the Workshop with the source gem's crystals, so an old gem is worth going back to.
+**Coatings.** A coating gives the player's mining another gem's taste, without its drawback. It is bought in the Workshop with the source gem's ingots, so an old gem is worth going back to.
 
 | Coating | On any other gem | First / improved |
 | --- | --- | --- |
@@ -120,16 +120,16 @@ The tide and moss affect taps, lightning, rust and bursts, never drones. Rust an
 
 ## 6. Materials (Built)
 
-Each gem has its own shards and its own crystals. 100 shards make 1 crystal of the same gem. Crystals never turn back, and materials are never traded between gems.
+Each gem has its own shards and its own ingots. 100 shards refine into 1 ingot of the same gem. Ingots never turn back, and materials are never traded between gems.
 
 | Material | Source | Buys |
 | --- | --- | --- |
 | A gem's shards | Damage to that gem | That gem's upgrade (section 7) |
-| A gem's crystals | 100 of its shards | Every 10th level of its upgrade, its coating (section 5), and relics (section 8) |
+| A gem's ingots | 100 of its shards | Every 10th level of its upgrade, its coating (section 5), and relics (section 8) |
 
-**The converter machine.** Exchange shows a reactor that plays each conversion, in the colour of the gem being converted: it charges, clamps and strikes, and the new crystal flies to the wallet. Bigger orders are more violent. The crystals are added at the click, so the show never makes the player wait. Drones keep mining out of sight. A rare find they free pauses the game until the player returns to the gem.
+**The refinery.** The Refinery tab shows a machine that plays each order, in the colour of the gem being refined: it charges, clamps and strikes, and a glowing bar of that gem comes out hot, cools and flies to the wallet. Bigger orders are more violent. The ingots are added at the click, so the show never makes the player wait. Drones keep mining out of sight. A rare find they free pauses the game until the player returns to the gem.
 
-**Proposed:** automatic conversion as a later unlock, once doing it by hand becomes a chore.
+**Proposed:** automatic refining as a later unlock, once doing it by hand becomes a chore.
 
 ## 7. Upgrades and drones (Built)
 
@@ -148,7 +148,7 @@ The cost of the next level is base x 7^(gem - 1) x growth^level, in that gem's s
 | Violet Engine | Long haul | 94 | 1.6 | Closes a tenth of the gap between away pay and full pay |
 | Ember Crown | Shatter | 59 | 1.8 | +20% shards from fractures and breaks |
 
-**Crystal levels.** Every 10th level costs crystals, at twice the ordinary price, and is a bigger jump. It doubles Chisel and Drone damage. For the other upgrades it counts as three levels.
+**Ingot levels.** Every 10th level costs ingots, at twice the ordinary price, and is a bigger jump. It doubles Chisel and Drone damage. For the other upgrades it counts as three levels.
 
 **Drones** start at one volley per second. They are either with the player or sent, all together, to one other open gem. Moving them is free.
 
@@ -170,9 +170,9 @@ The cost of the next level is base x 7^(gem - 1) x growth^level, in that gem's s
 
 ## 8. Relics and rare finds (Built)
 
-**Relics.** Each is crafted once and kept. There are 3 slots, and swapping is free. A relic changes a rule rather than adding a percentage. Each costs the same number of crystals from both of its gems.
+**Relics.** Each is crafted once and kept. There are 3 slots, and swapping is free. A relic changes a rule rather than adding a percentage. Each costs the same number of ingots from both of its gems.
 
-| Relic | Made from | Crystals of each | Effect | Suits |
+| Relic | Made from | Ingots of each | Effect | Suits |
 | --- | --- | --- | --- | --- |
 | Twin Fault | Geode + Peridot | 240K | Two weak points at once, each dealing 40% less | Fast aiming |
 | Storm Chisel | Sapphire + Garnet | 45K | Every 10th tap also sends lightning to the weak point | Fast tapping |
@@ -243,8 +243,8 @@ Real players will be slower. **No one has playtested this pacing yet.**
 
 - **Look:** a dark cavern over a still lake, lit by a 3D crystal whose shape and colour set the mood. The cave brightens as the gem weakens and goes dark when it breaks. Each of the 10 gems has its own model. Amber is reserved for weak points, combos and the main action; drone lasers are cool blue so they never compete with it.
 - **Feedback:** cracks spread from where the player hits, dark at first and glowing as the gem nears breaking; a chunk breaks off at each fracture; shards fly to the wallet; shake and flash are saved for weak points, fractures and breaks. Each hit also flickers on the cave walls and ripples the lake, more for bigger hits; broken pieces sink.
-- **Sound:** generated in the browser. Weak-point hits climb a musical scale with the combo.
-- **Layout:** the main area follows the tab. Exchange shows the converter machine; Workshop, Relics and Gems show the gem. Every section, and the collection, shows only what is open: anything tied to a gem stays hidden until that gem opens, and a relic until both of its gems do. The tabs sit beside it, or below it on phones.
+- **Sound:** generated in the browser. Each gem has its own voice when struck, from Moss Peridot's dull thud to Brass Idol's bell, and no two taps sound quite the same. Weak-point hits climb a musical scale with the combo, then wander near the top. Everything echoes in the cave, bigger events more, and taps sound from where they land. There is no music.
+- **Layout:** the main area follows the tab. Refinery shows its machine; Workshop, Relics and Gems show the gem. Every section, and the collection, shows only what is open: anything tied to a gem stays hidden until that gem opens, and a relic until both of its gems do. The tabs sit beside it, or below it on phones.
 - **Controls:** mouse, touch, or Space/Enter. Keyboard taps cannot hit weak points.
 - **Accessibility:** the system's reduced-motion setting turns off shake and flash and thins out particles.
 

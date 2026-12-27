@@ -1,5 +1,5 @@
-// The timing of a conversion at the machine: it charges, may land some early
-// blows, then strikes. No browser code. The crystals have already
+// The timing of an order at the refinery: it charges, may land some early
+// blows, then strikes. No browser code. The ingots have already
 // changed hands in game.js; this only decides when things look and sound.
 
 // `blows` are seconds before the strike.

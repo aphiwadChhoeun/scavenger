@@ -103,12 +103,12 @@ test('a coating from a gem below mastery 10 does nothing', () => {
   assert.deepEqual(g.rules(coated(0, 1, 0, 9)), g.gemTrait(coated(0, 1)));
 });
 
-/** Every gem open, with crystals to spare and `best` broken on each. */
+/** Every gem open, with ingots to spare and `best` broken on each. */
 function rich(best = 10) {
   const s = g.newState();
   s.open = GEMS.length;
   Object.assign(s.upgrades, { chisel: 20, lens: 5 });
-  for (const held of s.gems) Object.assign(held, { best, crystal: 1e15 });
+  for (const held of s.gems) Object.assign(held, { best, ingot: 1e15 });
   return s;
 }
 const run = (s, seconds) => {
@@ -118,17 +118,17 @@ const run = (s, seconds) => {
 };
 const about = (value, goal) => assert.ok(Math.abs(value - goal) <= 0.21, `${value} is not about ${goal}`);
 
-test("a coating opens at mastery 10 and costs that gem's crystals", () => {
+test("a coating opens at mastery 10 and costs that gem's ingots", () => {
   const s = rich();
   s.gems[1].best = 9;
   assert.equal(g.coatOpen(s, 1), false);
   assert.equal(g.coat(s, 1), false);
   s.gems[1].best = 10;
-  const before = s.gems.map(({ crystal }) => crystal), price = g.coatPrice(s, 1);
+  const before = s.gems.map(({ ingot }) => ingot), price = g.coatPrice(s, 1);
   assert.equal(g.coat(s, 1), true);
-  assert.deepEqual(s.gems.map(({ crystal }, i) => before[i] - crystal), GEMS.map((_, i) => (i === 1 ? price : 0)));
+  assert.deepEqual(s.gems.map(({ ingot }, i) => before[i] - ingot), GEMS.map((_, i) => (i === 1 ? price : 0)));
   assert.deepEqual(s.coat, { gem: 1, seconds: 600 });
-  s.gems[2].crystal = g.coatPrice(s, 2) - 1;
+  s.gems[2].ingot = g.coatPrice(s, 2) - 1;
   assert.equal(g.coat(s, 2), false);
   for (const bad of [99, -1, 1.5, null]) assert.equal(g.coat(s, bad), false);
 });
@@ -136,11 +136,11 @@ test('the same coating adds 10 minutes, up to 60', () => {
   const s = rich();
   for (let i = 0; i < 6; i++) assert.equal(g.coat(s, 1), true);
   assert.equal(s.coat.seconds, 3600);
-  const { crystal } = s.gems[1];
+  const { ingot } = s.gems[1];
   assert.equal(g.coat(s, 1), false);
   s.coat.seconds = 3001;
   assert.equal(g.coat(s, 1), false);
-  assert.equal(s.gems[1].crystal, crystal);
+  assert.equal(s.gems[1].ingot, ingot);
 });
 test('another coating replaces the first and its time', () => {
   const s = rich();
@@ -257,12 +257,12 @@ test('a coating survives a reload, and a bad one is dropped', () => {
   s.gems[1].best = 9;
   assert.equal(g.deserialize(g.serialize(s, 0)).coat, null);
 });
-test('the next thing crystals can buy may be a coating', () => {
+test('the next thing ingots can buy may be a coating', () => {
   const s = rich();
   s.gems[0].best = 9;
-  const without = g.nextCrystalPrice(s, 0);
+  const without = g.nextIngotPrice(s, 0);
   s.gems[0].best = 10;
-  assert.equal(g.nextCrystalPrice(s, 0), Math.min(without, g.coatPrice(s, 0)));
+  assert.equal(g.nextIngotPrice(s, 0), Math.min(without, g.coatPrice(s, 0)));
 });
 test('sticky hits on petals do not pass to ordinary weak points', () => {
   const s = rich();
@@ -320,7 +320,7 @@ test('losing or replacing any coating midway on any gem keeps every number real'
         assert.equal(s.coat, null, name);
       } else {
         s.gems[to].best = 10;
-        s.gems[to].crystal = 1e300;
+        s.gems[to].ingot = 1e300;
         assert.equal(g.coat(s, to), true, name);
       }
       for (let i = 0; i < 20; i++) buildUp(s, i % 5);

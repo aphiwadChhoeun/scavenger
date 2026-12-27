@@ -1,7 +1,7 @@
 import * as game from './game.js';
 import { COATINGS, GEMS, MASTERY, UPGRADES } from './config.js';
 import { createScene } from './scene.js';
-import { createExchange } from './exchange.js';
+import { createRefinery } from './refinery.js';
 import { createAudio } from './audio.js';
 import { createUi } from './ui.js';
 import { createDrawer } from './drawer.js';
@@ -48,7 +48,7 @@ function showNews() {
 // on coming back.
 let unseen = null;
 
-let view = 'gem'; // or 'exchange', which shows the converter machine
+let view = 'gem'; // or 'refinery', which shows the machine
 let replaced = false; // whether the gem broke while the machine was in view
 
 function handle(events, at) {
@@ -56,16 +56,17 @@ function handle(events, at) {
   if (find) {
     state.finds[find.gem].date ??= Date.now();
     save();
-    if (drawer.isOpen || view === 'exchange') {
+    if (drawer.isOpen || view === 'refinery') {
       unseen = events;
       if (drawer.isOpen) drawer.setWaiting(find.gem);
       return;
     }
   }
+  const pan = at ? (at.x / canvas.clientWidth - 0.5) * 0.8 : 0; // a tap sounds from where it landed
   for (const event of events) {
     if (view === 'gem') scene.play(event, state, at);
     else if (event.type === 'break') replaced = true;
-    if (view === 'gem') audio.play(event);
+    if (view === 'gem') audio.play(event, { gem: state.gem, pan });
     if (event.type === 'break' && event.opened !== null) {
       const { name } = UPGRADES.find(({ gem }) => gem === event.opened);
       news = `${GEMS[event.opened].name} is open. Its shards improve ${name}.`;
@@ -86,11 +87,11 @@ const ui = createUi({
   buy(id) {
     if (game.buy(state, id)) changed({ type: 'buy' });
   },
-  convert(gem, count) {
-    const made = count === 'max' ? game.maxConvert(state, gem) : count;
-    if (!game.convert(state, gem, made)) return;
+  refine(gem, count) {
+    const made = count === 'max' ? game.maxRefine(state, gem) : count;
+    if (!game.refine(state, gem, made)) return;
     changed();
-    exchange.convert(gem, made, { 1: 'pulse', 10: 'surge', max: 'overload' }[count]);
+    refinery.refine(gem, made, { 1: 'pulse', 10: 'surge', max: 'overload' }[count]);
   },
   craft(id) {
     if (game.craft(state, id)) changed({ type: 'craft' });
@@ -111,14 +112,14 @@ const ui = createUi({
     if (game.sendDrones(state, gem)) changed({ type: 'buy' });
   },
   pickGem(gem) {
-    exchange.setGem(gem);
+    refinery.setGem(gem);
     ui.setView(view, gem);
     changed();
   },
-  showTab(id) { show(id === 'exchange' ? 'exchange' : 'gem'); },
+  showTab(id) { show(id === 'refinery' ? 'refinery' : 'gem'); },
   openCollection() {
     // Keep a find that is waiting behind the machine a surprise.
-    const waiting = view === 'exchange' && state.reveal ? state.gem : null;
+    const waiting = view === 'refinery' && state.reveal ? state.gem : null;
     drawer.setWaiting(waiting);
     drawer.open(state);
     game.markSeen(state);
@@ -136,7 +137,7 @@ const ui = createUi({
     audio.setMuted(false);
     news = null;
     unseen = null;
-    if (view === 'exchange') { exchange.setGem(0); ui.setView(view, 0); }
+    if (view === 'refinery') { refinery.setGem(0); ui.setView(view, 0); }
     changed();
   },
 });
@@ -154,7 +155,7 @@ const drawer = createDrawer({
   onHunt(gem, level) {
     if (game.goToGem(state, gem)) changed();
     goToLevel(level);
-    if (view === 'exchange') ui.openTab('workshop');
+    if (view === 'refinery') ui.openTab('workshop');
   },
   onClose() {
     drawer.setWaiting(null);
@@ -170,24 +171,24 @@ function revealUnseen() {
   handle(events);
 }
 
-const exchange = createExchange(scene.renderer, canvas, {
-  walletPoint: () => pointOn(ui.walletCells.crystal, 0.5),
+const refinery = createRefinery(scene.renderer, canvas, {
+  walletPoint: () => pointOn(ui.walletCells.ingot, 0.5),
   onSound: (event) => audio.play(event),
-  onLand: (gem) => ui.landCrystal(gem),
+  onLand: (gem) => ui.landIngot(gem),
 });
 
-/** Put the gem or the converter machine in the main area. */
+/** Put the gem or the refinery machine in the main area. */
 function show(next) {
   if (next === view) return;
   view = next;
   ui.setView(view, state.gem);
-  if (view === 'exchange') {
-    exchange.setGem(state.gem);
+  if (view === 'refinery') {
+    refinery.setGem(state.gem);
     ui.updateSlow(state);
-    exchange.enter();
+    refinery.enter();
     return;
   }
-  exchange.leave();
+  refinery.leave();
   scene.resume(replaced);
   replaced = false;
   revealUnseen();
@@ -204,7 +205,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   audio.unlock();
   const box = canvas.getBoundingClientRect();
-  if (view === 'exchange') { exchange.nudge(); return; }
+  if (view === 'refinery') { refinery.nudge(); return; }
   const at = { x: e.clientX - box.left, y: e.clientY - box.top };
   const hit = scene.hitTest(at.x, at.y);
   if (hit) handle(game.tap(state, hit), at);
@@ -214,7 +215,7 @@ canvas.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (e.repeat) return;
   audio.unlock();
-  if (view === 'exchange') exchange.nudge();
+  if (view === 'refinery') refinery.nudge();
   else handle(game.tap(state, { blind: true }), scene.center);
 });
 
@@ -229,7 +230,7 @@ function resize() {
   scene.resize(pointOn(ui.walletCells.shard, 14));
   const button = pointOn(document.getElementById('collection'), 0.5);
   scene.setBookPoint(button.x, button.y);
-  exchange.resize();
+  refinery.resize();
 }
 new ResizeObserver(resize).observe(canvas);
 
@@ -250,13 +251,13 @@ function frame(now) {
   if (elapsed >= 60) {
     const paid = payOffline(elapsed); // the tab was in the background, where frames stop
     if (paid) ui.toast(paid, 6);
-  } else if (!unseen && !(state.reveal && view === 'exchange')) { // a reveal waits to be watched
+  } else if (!unseen && !(state.reveal && view === 'refinery')) { // a reveal waits to be watched
     game.advance(state, elapsed, handle);
   }
   const dt = Math.min(elapsed, 0.05);
-  if (view === 'exchange') {
-    exchange.update(dt, elapsed, state);
-    if (!drawer.isOpen) exchange.draw();
+  if (view === 'refinery') {
+    refinery.update(dt, elapsed, state);
+    if (!drawer.isOpen) refinery.draw();
   } else {
     for (const point of scene.update(dt, elapsed)) game.lapse(state, point);
     if (!drawer.isOpen) scene.draw(state);
@@ -290,11 +291,11 @@ window.addEventListener('pagehide', () => { if (!document.hidden) save(); });
 requestAnimationFrame(frame);
 // Safari has no idle callback.
 (window.requestIdleCallback ?? ((run) => setTimeout(run, 1500)))(async () => {
-  await exchange.prepare();
+  await refinery.prepare();
   resize(); // forget the slow frames this caused, or the picture quality drops
 }, { timeout: 4000 });
 
 // Open the page with ?debug to inspect or edit the game from the console.
 if (new URLSearchParams(location.search).has('debug')) {
-  window.scavenger = { get state() { return state; }, scene, exchange, game };
+  window.scavenger = { get state() { return state; }, scene, refinery, game };
 }

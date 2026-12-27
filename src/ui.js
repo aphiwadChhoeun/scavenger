@@ -1,8 +1,8 @@
 // The HTML around the canvas. Rows are built once and then only updated, so
 // buttons never vanish under the player's finger. Rows for gems that are not
 // open yet stay hidden.
-import { COAT, COATINGS, CRYSTAL_COST, GEMS, MASTERY, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
-import { canCoat, canCraft, coatFits, coatOpen, coatPrice, derive, dronesAt, gemTrait, maxConvert, maxHp, relicOpen, rules, topLevel, upgradeCost } from './game.js';
+import { COAT, COATINGS, INGOT_COST, GEMS, MASTERY, RELICS, RELIC_SLOTS, UPGRADES } from './config.js';
+import { canCoat, canCraft, coatFits, coatOpen, coatPrice, derive, dronesAt, gemTrait, maxRefine, maxHp, relicOpen, rules, topLevel, upgradeCost } from './game.js';
 import { coatStrengthAt, coatingOf, nextUnlock } from './tastes.js';
 import { formatNumber } from './format.js';
 
@@ -43,9 +43,9 @@ function relicIcon(relic) {
 
 export function createUi(actions) {
   const calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const walletCells = { shard: el('dd'), crystal: el('dd') };
+  const walletCells = { shard: el('dd'), ingot: el('dd') };
   $('wallet').append(el('div', {}, el('dt', { textContent: 'Shards' }), walletCells.shard),
-    el('div', {}, el('dt', { textContent: 'Crystals' }), walletCells.crystal));
+    el('div', {}, el('dt', { textContent: 'Ingots' }), walletCells.ingot));
   let picked = null; // the gem at the machine, while it is in view
   let walletGem = null;
 
@@ -100,20 +100,20 @@ export function createUi(actions) {
       row.hidden = !coatOpen(state, gem);
       if (row.hidden) continue;
       const active = coat?.gem === gem;
-      const { crystal, shard, best } = state.gems[gem], price = coatPrice(state, gem);
+      const { ingot, shard, best } = state.gems[gem], price = coatPrice(state, gem);
       const { text, drone } = coatingOf(gem, coatStrengthAt(best));
       row.classList.toggle('active', active);
       setText(left, active ? `${timeLeft(coat.seconds)} left` : '');
       setText(rule, text);
-      setText(held, `${formatNumber(crystal)} / ${formatNumber(price)} ${GEMS[gem].name} crystals`);
-      held.classList.toggle('met', crystal >= price);
+      setText(held, `${formatNumber(ingot)} / ${formatNumber(price)} ${GEMS[gem].name} ingots`);
+      held.classList.toggle('met', ingot >= price);
       const full = !coatFits(state, gem);
       const label = full ? 'Full' : active ? `Add ${COAT.seconds / 60} min` : asking?.gem === gem ? `Replace ${COATINGS[coat.gem].name}?` : 'Coat';
       setText(button, label);
       button.disabled = !canCoat(state, gem);
-      button.setAttribute('aria-label', `${label}: ${COATINGS[gem].name} coating, ${formatNumber(price)} ${GEMS[gem].name} crystals`);
+      button.setAttribute('aria-label', `${label}: ${COATINGS[gem].name} coating, ${formatNumber(price)} ${GEMS[gem].name} ingots`);
       const tips = [];
-      if (!full && crystal < price && crystal + Math.floor(shard / CRYSTAL_COST) >= price) tips.push('Make crystals on the Exchange tab.');
+      if (!full && ingot < price && ingot + Math.floor(shard / INGOT_COST) >= price) tips.push('Refine shards on the Refinery tab.');
       if (active && drone && !dronesAt(state, state.gem)) tips.push('Needs the drones with you.');
       advice.hidden = !tips.length;
       setText(advice, tips.join(' '));
@@ -127,16 +127,16 @@ export function createUi(actions) {
   });
   const press = { name: el('h3'), text: el('p') };
   press.buttons = [1, 10, 'max'].map((count) => ({
-    count, button: el('button', { className: 'buy', type: 'button', onclick: () => actions.convert(picked, count) }),
+    count, button: el('button', { className: 'buy', type: 'button', onclick: () => actions.refine(picked, count) }),
   }));
-  press.row = el('div', { className: 'row convert' }, press.name, press.text,
+  press.row = el('div', { className: 'row refine' }, press.name, press.text,
     el('div', { className: 'actions' }, ...press.buttons.map((b) => b.button)));
-  $('exchange').append(el('div', { className: 'picker' }, ...picks), press.row);
+  $('refinery').append(el('div', { className: 'picker' }, ...picks), press.row);
 
   const relicRows = RELICS.map((relic) => {
     const costs = relic.gems.map((gem, i) => {
       const amount = el('b');
-      return { gem, cost: relic.price[i], amount, node: tint(el('li', {}, `${GEMS[gem].name} crystals`, amount), gem) };
+      return { gem, cost: relic.price[i], amount, node: tint(el('li', {}, `${GEMS[gem].name} ingots`, amount), gem) };
     });
     const price = el('ul', { className: 'price' }, ...costs.map((c) => c.node));
     const asleep = el('p', { textContent: 'Needs the drones with you.', hidden: true });
@@ -157,7 +157,7 @@ export function createUi(actions) {
     const used = state.equipped.length;
     const any = RELICS.some((relic) => relicOpen(state, relic));
     $('relic-slots').hidden = $('relic-sockets').hidden = !any;
-    setText($('relic-note'), any ? 'Relics are made from the crystals of two gems. Swapping them is free.' : 'No relics yet. Open more gems to find some.');
+    setText($('relic-note'), any ? 'Relics are made from the ingots of two gems. Swapping them is free.' : 'No relics yet. Open more gems to find some.');
     sockets.forEach((socket, i) => {
       const id = state.equipped[i] ?? '';
       if ((socket.dataset.relic ?? '') === id) return; // rebuild only on a change, so the animation plays once
@@ -180,7 +180,7 @@ export function createUi(actions) {
       button.setAttribute('aria-label', `${text}: ${relic.name}`);
       if (owned) continue;
       for (const { gem, cost, node, amount } of costs) {
-        const held = state.gems[gem].crystal;
+        const held = state.gems[gem].ingot;
         setText(amount, `${formatNumber(held)} / ${formatNumber(cost)}`);
         node.classList.toggle('met', held >= cost);
       }
@@ -202,10 +202,10 @@ export function createUi(actions) {
   const GEM_LABEL = $('scene').getAttribute('aria-label');
   /** Swap what surrounds the canvas: the gem's bars, or nothing for the machine, which presses `gem`. */
   function setView(view, gem) {
-    const machine = view === 'exchange';
+    const machine = view === 'refinery';
     picked = machine ? gem : null;
     document.querySelector('.mine').classList.toggle('machine', machine);
-    $('scene').setAttribute('aria-label', machine ? 'Converter machine. Use the Exchange buttons to convert.' : GEM_LABEL);
+    $('scene').setAttribute('aria-label', machine ? 'Refinery. Use the buttons on the Refinery tab to make ingots.' : GEM_LABEL);
   }
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => selectTab(tab));
@@ -264,13 +264,13 @@ export function createUi(actions) {
       if (row.hidden) continue;
       updateMastery(state, parts);
       const current = gem === state.gem, away = state.drones === gem;
-      const { shard, crystal, best, level: now } = state.gems[gem];
+      const { shard, ingot, best, level: now } = state.gems[gem];
       const fresh = !current && gem > 0 && best === 0 && !state.upgrades[UPGRADES.find((u) => u.gem === gem).id];
       anyFresh ||= fresh;
       row.classList.toggle('fresh', fresh);
       row.setAttribute('aria-current', String(current));
       setText(level, `Level ${now}`);
-      setText(held, `${formatNumber(shard)} shards, ${formatNumber(crystal)} crystals`);
+      setText(held, `${formatNumber(shard)} shards, ${formatNumber(ingot)} ingots`);
       here.hidden = !current;
       visit.hidden = current;
       // Drones already follow the player, so there is nothing to send to this gem.
@@ -353,24 +353,24 @@ export function createUi(actions) {
       const { currency, amount } = upgradeCost(upgrade, state.upgrades[upgrade.id]);
       const have = state.gems[at][currency];
       const met = have >= amount;
-      const unit = currency === 'crystal' ? 'crystals' : 'shards';
+      const unit = currency === 'ingot' ? 'ingots' : 'shards';
       row.classList.toggle('ready', met);
       button.disabled = !met;
       setText(button, formatNumber(amount));
       button.setAttribute('aria-label', `Buy ${upgrade.name} for ${formatNumber(amount)} ${GEMS[at].name} ${unit}`);
-      const advice = currency === 'crystal' && !met ? '. Big jump: make crystals on the Exchange tab' : currency === 'crystal' ? '. Big jump' : '';
+      const advice = currency === 'ingot' && !met ? '. Big jump: refine shards on the Refinery tab' : currency === 'ingot' ? '. Big jump' : '';
       setText(held, `${formatNumber(have)} / ${formatNumber(amount)} ${GEMS[at].name} ${unit}${advice}`);
       held.classList.toggle('met', met);
       go.hidden = at === state.gem;
     }
     if (picked !== null) {
-      const { shard, crystal } = state.gems[picked];
-      const most = maxConvert(state, picked);
+      const { shard, ingot } = state.gems[picked];
+      const most = maxRefine(state, picked);
       tint(press.row, picked);
-      setText(press.name, `${GEMS[picked].name} crystals`);
-      setText(press.text, `${CRYSTAL_COST} shards make 1. You have ${formatNumber(shard)} shards and ${formatNumber(crystal)} crystals.`);
+      setText(press.name, `${GEMS[picked].name} ingots`);
+      setText(press.text, `${INGOT_COST} shards refine into 1 ingot. You have ${formatNumber(shard)} shards and ${formatNumber(ingot)} ingots.`);
       for (const { count, button } of press.buttons) {
-        setText(button, count === 'max' ? `Max (${formatNumber(most)})` : `Make ${count}`);
+        setText(button, count === 'max' ? `Max (${formatNumber(most)})` : `Refine ${count}`);
         button.disabled = most < (count === 'max' ? 1 : count);
       }
       picks.forEach((button, i) => {
@@ -398,14 +398,14 @@ export function createUi(actions) {
     $('collection').animate([{ transform: 'scale(1.35)', background: '#ece7d8', color: '#121a1a' }, { transform: 'scale(1)' }], { duration: 700, easing: 'ease-out' });
   }
 
-  /** The crystal total jumps as a new one reaches it, if that gem is still shown. */
-  function landCrystal(gem) {
+  /** The ingot total jumps as a new one reaches it, if that gem is still shown. */
+  function landIngot(gem) {
     if (calmQuery.matches || gem !== walletGem) return;
-    walletCells.crystal.animate([{ transform: 'scale(1.2)', filter: 'brightness(1.6)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+    walletCells.ingot.animate([{ transform: 'scale(1.2)', filter: 'brightness(1.6)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
   }
 
   return {
-    landCrystal, setView, walletCells,
+    landIngot, setView, walletCells,
     openTab(id) { selectTab($(`tab-${id}`)); },
     landFind, updateFast, updateSlow, toast,
   };

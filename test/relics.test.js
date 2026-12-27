@@ -20,27 +20,27 @@ test('every gem is used by exactly one relic', () => {
   assert.deepEqual(RELICS.flatMap((r) => r.gems).sort((a, b) => a - b), GEMS.map((_, i) => i));
 });
 
-test('every relic costs crystals from both of its gems', () => {
+test('every relic costs ingots from both of its gems', () => {
   for (const { id, price } of RELICS) {
     assert.equal(price.length, 2, id);
     assert.ok(price.every((cost) => Number.isInteger(cost) && cost > 0), id);
   }
 });
 
-test('crafting takes the exact crystals once and fills a free slot', () => {
+test('crafting takes the exact ingots once and fills a free slot', () => {
   const s = g.newState();
   s.open = 10;
   const relic = RELICS[0];
-  const fill = (short) => relic.gems.forEach((gem, i) => Object.assign(s.gems[gem], { shard: 1e12, crystal: relic.price[i] - (i === short ? 1 : 0) }));
+  const fill = (short) => relic.gems.forEach((gem, i) => Object.assign(s.gems[gem], { shard: 1e12, ingot: relic.price[i] - (i === short ? 1 : 0) }));
   for (const short of [0, 1]) {
     fill(short);
     const before = structuredClone(s);
-    assert.equal(g.craft(s, relic.id), false, `one crystal short of gem ${relic.gems[short]}`);
+    assert.equal(g.craft(s, relic.id), false, `one ingot short of gem ${relic.gems[short]}`);
     assert.deepEqual(s, before, 'a refused craft takes nothing');
   }
   fill();
   assert.equal(g.craft(s, relic.id), true);
-  assert.ok(relic.gems.every((gem) => s.gems[gem].crystal === 0 && s.gems[gem].shard === 1e12));
+  assert.ok(relic.gems.every((gem) => s.gems[gem].ingot === 0 && s.gems[gem].shard === 1e12));
   assert.deepEqual(s.equipped, [relic.id]);
   fill();
   assert.equal(g.craft(s, relic.id), false, 'already owned');

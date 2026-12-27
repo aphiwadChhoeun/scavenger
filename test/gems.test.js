@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GEMS } from '../src/config.js';
 import { MAX_WEAK, weakLights } from '../src/crystal.js';
-import { CRACK_BURSTS, buildGem, breakUp, growCracks, frontHit, centerOf, leakHue, seededRandom, MAX_FACES, CUTS } from '../src/gems.js';
+import { CRACK_BURSTS, buildGem, buildIngot, breakUp, growCracks, frontHit, centerOf, leakHue, seededRandom, MAX_FACES, CUTS } from '../src/gems.js';
 
 const stages = Array.from({ length: GEMS.length * 2 }, (_, i) => i + 1);
 
@@ -39,6 +39,17 @@ test('every gem is made of closed convex solids that fit the screen', () => {
       assert.ok(Math.hypot(p[0], p[1]) < 1.05 && Math.abs(p[2]) < 1.2, `stage ${stage} is too big`);
     }
   }
+});
+
+test('an ingot is a bar, narrower at the top', () => {
+  const bar = buildIngot();
+  checkSolid(bar, 'ingot');
+  const corners = bar.flatMap((f) => f.corners);
+  const reach = (points, axis) => Math.max(...points.map((p) => Math.abs(p[axis])));
+  const top = reach(corners, 1);
+  const level = (y) => corners.filter((p) => Math.abs(p[1] - y) < 1e-6);
+  assert.ok(reach(corners, 0) > reach(corners, 2) * 1.8 && reach(corners, 2) > top);
+  for (const axis of [0, 2]) assert.ok(reach(level(top), axis) < reach(level(-top), axis));
 });
 
 test('each fracture removes a visible chunk but leaves most of the gem', () => {
